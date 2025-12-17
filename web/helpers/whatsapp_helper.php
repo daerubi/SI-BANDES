@@ -1,70 +1,59 @@
 <?php
 // web/helpers/whatsapp_helper.php
 
-class WhatsAppHelper {
-    
-    // Configuration for generic API (Example using Fonnte, Twilio, or similar)
-    // Replace with actual API Endpoint and Token
-    private static $api_url = "https://api.fonnte.com/send"; 
-    private static $api_token = "zqn3pND6wgbbDQh8j8Kf"; // User needs to configure this
+function sendWhatsappOTP($target, $otp, $pdo)
+{
+  // 1. Get Configuration
+  try {
+    $stmt = $pdo->prepare('SELECT config_value FROM ' . DB_PREFIX . "system_config WHERE config_key = 'whatsapp_api_token'");
+    $stmt->execute();
+    $dbToken = $stmt->fetchColumn();
 
-    /**
-     * Send generic message
-     */
-    public static function sendMessage($target, $message) {
-        // Validation
-        if (empty($target) || empty($message)) return false;
+    // Use DB token if exists, otherwise use the provided hardcoded token
+    $token = !empty($dbToken) ? $dbToken : 'zqn3pND6wgbbDQh8j8Kf';
+  } catch (Exception $e) {
+    $token = 'zqn3pND6wgbbDQh8j8Kf';
+  }
 
-        // Ensure International Format (Indonesian)
-        $target = self::formatNumber($target);
+  // Default message
+  $message = "Halo, Kode OTP Anda adalah: *$otp*.\n\nJangan berikan kode ini kepada siapapun.\n\n- SI-BANDES";
 
-        // API Call Simulation / Implementation
-        $curl = curl_init();
+  // 2. If no token, log validation and return false (but true for dev environment to proceed)
+  if (empty($token) || $token === 'YOUR_TOKEN_HERE') {
+    // Fallback for development: Log the OTP so user can see it
+    error_log("DEV MODE OTP for $target: $otp");
+    return ['status' => false, 'message' => 'Token WA belum dikonfigurasi. Cek Log Server untuk OTP (Dev Mode).'];
+  }
 
-        curl_setopt_array($curl, array(
-          CURLOPT_URL => self::$api_url,
-          CURLOPT_RETURNTRANSFER => true,
-          CURLOPT_ENCODING => '',
-          CURLOPT_MAXREDIRS => 10,
-          CURLOPT_TIMEOUT => 0,
-          CURLOPT_FOLLOWLOCATION => true,
-          CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-          CURLOPT_CUSTOMREQUEST => 'POST',
-          CURLOPT_POSTFIELDS => array(
-            'target' => $target,
-            'message' => $message,
-          ),
-          CURLOPT_HTTPHEADER => array(
-            'Authorization: ' . self::$api_token
-          ),
-        ));
+  // 3. Fonnte API Implementation
+  $curl = curl_init();
 
-        // Uncomment below to actually send if token is present
-        // $response = curl_exec($curl);
-        // curl_close($curl);
-        
-        // FOR DEMO: Always return true and log it
-        error_log("WA_SEND to $target: $message");
-        return true; 
-    }
+  curl_setopt_array($curl, array(
+    CURLOPT_URL => 'https://api.fonnte.com/send',
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_ENCODING => '',
+    CURLOPT_MAXREDIRS => 10,
+    CURLOPT_TIMEOUT => 0,
+    CURLOPT_FOLLOWLOCATION => true,
+    CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+    CURLOPT_CUSTOMREQUEST => 'POST',
+    CURLOPT_POSTFIELDS => array(
+      'target' => $target,
+      'message' => $message,
+      'countryCode' => '62',
+    ),
+    CURLOPT_HTTPHEADER => array(
+      "Authorization: $token"
+    ),
+  ));
 
-    /**
-     * Send OTP Code
-     */
-    public static function sendOTP($target, $otp) {
-        $message = "Kode OTP Anda adalah: *$otp*\n\nJangan berikan kode ini kepada siapapun.";
-        return self::sendMessage($target, $message);
-    }
+  $response = curl_exec($curl);
+  $error = curl_error($curl);
+  curl_close($curl);
 
-    /**
-     * Format Number to 62xxx
-     */
-    private static function formatNumber($number) {
-        $number = preg_replace('/[^0-9]/', '', $number);
-        if (strpos($number, '0') === 0) {
-            $number = '62' . substr($number, 1);
-        }
-        return $number;
-    }
+  if ($error) {
+    return ['status' => false, 'message' => $error];
+  }
+
+  return ['status' => true, 'response' => $response];
 }
-?>

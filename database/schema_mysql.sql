@@ -463,6 +463,7 @@ INSERT INTO `system_config` (`config_key`, `config_value`, `config_type`, `categ
 ('compression_quality', '85', 'integer', 'upload', 'Kualitas Kompresi', 'Kualitas kompresi gambar (1-100)'),
 ('backup_enabled', '1', 'boolean', 'backup', 'Aktifkan Backup', 'Mengaktifkan backup otomatis'),
 ('whatsapp_api_enabled', '0', 'boolean', 'notification', 'Aktifkan WhatsApp API', 'Mengaktifkan notifikasi WhatsApp'),
+('whatsapp_api_token', 'zqn3pND6wgbbDQh8j8Kf', 'string', 'notification', 'Token WhatsApp API', 'Token dari provider Fonnte'),
 ('email_enabled', '0', 'boolean', 'notification', 'Aktifkan Email', 'Mengaktifkan notifikasi email');
 
 SET FOREIGN_KEY_CHECKS=1;

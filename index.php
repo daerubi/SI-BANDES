@@ -15,17 +15,17 @@ $action = $_GET['action'] ?? 'index';
 
 // 3. Database Connection (Global)
 try {
-    $dsn = "mysql:host=" . DB_HOST . ";port=" . DB_PORT . ";dbname=" . DB_NAME . ";charset=" . DB_CHARSET;
+    $dsn = 'mysql:host=' . DB_HOST . ';port=' . DB_PORT . ';dbname=' . DB_NAME . ';charset=' . DB_CHARSET;
     $pdo = new PDO($dsn, DB_USER, DB_PASS);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 } catch (PDOException $e) {
-    die("Database Connection Failed: " . $e->getMessage());
+    die('Database Connection Failed: ' . $e->getMessage());
 }
 
 // SECURITY HEADERS
-header("X-XSS-Protection: 1; mode=block");
-header("X-Content-Type-Options: nosniff");
-header("X-Frame-Options: SAMEORIGIN");
+header('X-XSS-Protection: 1; mode=block');
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: SAMEORIGIN');
 
 // CSRF TOKEN GENERATION
 if (empty($_SESSION['csrf_token'])) {
@@ -67,27 +67,27 @@ if ($page === 'login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Validate Captcha
     if (!isset($_SESSION['captcha_text']) || $captcha !== $_SESSION['captcha_text']) {
-        $error = "Kode Captcha salah!";
+        $error = 'Kode Captcha salah!';
     } else {
-        $stmt = $pdo->prepare("SELECT * FROM " . DB_PREFIX . "users WHERE username = ? LIMIT 1");
+        $stmt = $pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'users WHERE username = ? LIMIT 1');
         $stmt->execute([$username]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if ($user && password_verify($password, $user['password_hash'])) {
             $_SESSION['user'] = $user;
             // Update Last Login
-            $pdo->prepare("UPDATE " . DB_PREFIX . "users SET last_login = NOW() WHERE id = ?")->execute([$user['id']]);
+            $pdo->prepare('UPDATE ' . DB_PREFIX . 'users SET last_login = NOW() WHERE id = ?')->execute([$user['id']]);
             header('Location: ?page=dashboard');
             exit;
         } else {
-            $error = "Username atau password salah!";
+            $error = 'Username atau password salah!';
         }
     }
 }
 
 // 6. Registration Logic (Handled in view)
 // if ($page === 'register' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-//     require __DIR__ . '/web/controllers/auth_register.php'; 
+//     require __DIR__ . '/web/controllers/auth_register.php';
 // }
 
 // 7. Usulan Logic
@@ -107,21 +107,26 @@ switch ($page) {
         include __DIR__ . '/web/views/cek_bansos.php';
         break;
     case 'dashboard':
-        include __DIR__ . '/web/views/dashboard.php';
+        $role = $_SESSION['user']['role'] ?? 'guest';
+        if ($role === 'user') {
+            include __DIR__ . '/web/views/dashboard_user.php';
+        } else {
+            include __DIR__ . '/web/views/dashboard_admin.php';
+        }
         break;
     case 'penduduk':
         checkRole(['super_admin', 'admin', 'operator']);
         include __DIR__ . '/web/views/penduduk.php';
         break;
-    case 'fasilitas': // New Feature
+    case 'fasilitas':  // New Feature
         checkRole(['super_admin', 'admin', 'operator']);
         include __DIR__ . '/web/views/fasilitas.php';
         break;
-    case 'bantuan': // For Admin/Operator to view all suggestions
+    case 'bantuan':  // For Admin/Operator to view all suggestions
         checkRole(['super_admin', 'admin', 'operator']);
         include __DIR__ . '/web/views/bantuan.php';
         break;
-    case 'usulan': // For User to submit suggestions
+    case 'usulan':  // For User to submit suggestions
         include __DIR__ . '/web/views/usulan.php';
         break;
     case 'laporan':
@@ -135,6 +140,13 @@ switch ($page) {
     case 'settings':
         checkRole(['super_admin', 'admin']);
         include __DIR__ . '/web/views/settings.php';
+        break;
+    case 'system_update':
+        checkRole(['super_admin']);
+        include __DIR__ . '/web/views/system_update.php';
+        break;
+    case 'verify_otp':
+        include __DIR__ . '/web/views/verify_otp.php';
         break;
     case 'captcha':
         include __DIR__ . '/web/controllers/captcha.php';

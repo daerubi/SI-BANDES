@@ -1,5 +1,7 @@
 <?php
 // Register Logic
+require_once __DIR__ . '/../helpers/whatsapp_helper.php';
+
 $regError = '';
 $regSuccess = '';
 
@@ -12,31 +14,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Validation
     if ($pass !== $confirm) {
-        $regError = "Password tidak cocok!";
+        $regError = 'Password tidak cocok!';
     } elseif (strlen($pass) < 8) {
-        $regError = "Password minimal 8 karakter!";
+        $regError = 'Password minimal 8 karakter!';
     } else {
         try {
             // Check Duplicate
-            $stmt = $pdo->prepare("SELECT id FROM " . DB_PREFIX . "users WHERE username = ? OR nomor_wa = ?");
+            $stmt = $pdo->prepare('SELECT id FROM ' . DB_PREFIX . 'users WHERE username = ? OR nomor_wa = ?');
             $stmt->execute([$username, $wa]);
             if ($stmt->rowCount() > 0) {
-                $regError = "Username atau Nomor WA sudah terdaftar!";
+                $regError = 'Username atau Nomor WA sudah terdaftar!';
             } else {
-                // Insert User (Pending OTP in real world, but here active for simplicity as requested 'gratis')
-                // OTP Simulation: User would usually verify here. 
-                // Because user asked for OTP but I can't send SMS, I will mark as active but log OTP.
+                // Generate OTP
                 $otp = rand(100000, 999999);
 
-                $hash = password_hash($pass, PASSWORD_DEFAULT);
-                $stmt = $pdo->prepare("INSERT INTO " . DB_PREFIX . "users (username, password_hash, nama_lengkap, nomor_wa, otp_code, role, status, desa_id) VALUES (?, ?, ?, ?, ?, 'user', 'active', 1)");
-                $stmt->execute([$username, $hash, $nama, $wa, $otp]);
+                // Status pending before verification
+                $status = 'pending';
 
-                $regSuccess = "Registrasi Berhasil! Silakan login.";
-                // In real app, redirect to verify OTP page.
+                $hash = password_hash($pass, PASSWORD_DEFAULT);
+                $stmt = $pdo->prepare('INSERT INTO ' . DB_PREFIX . "users (username, password_hash, nama_lengkap, nomor_wa, otp_code, role, status, desa_id, created_at) VALUES (?, ?, ?, ?, ?, 'user', ?, 1, NOW())");
+                $stmt->execute([$username, $hash, $nama, $wa, $otp, $status]);
+
+                // Get UUID for verification link
+                $userId = $pdo->lastInsertId();
+                $stmtUuid = $pdo->prepare('SELECT uuid FROM ' . DB_PREFIX . 'users WHERE id = ?');
+                $stmtUuid->execute([$userId]);
+                $userUuid = $stmtUuid->fetchColumn();
+
+                // Send OTP via WhatsApp API
+                $send = sendWhatsappOTP($wa, $otp, $pdo);
+
+                if ($send['status']) {
+                    // Redirect to Verify Page
+                    header('Location: ?page=verify_otp&token=' . $userUuid);
+                    exit;
+                } else {
+                    // Fallback if API fails (e.g. invalid token)
+                    // Log error but allow proceed for Dev/Demo purposes so user isn't stuck
+                    $regError = 'Registrasi berhasil, namun gagal mengirim OTP (Cek Konfigurasi API). <br>Mode Dev OTP: ' . $otp . '<br>' . $send['message'];
+
+                    // Allow to verify manually just to unblock flow if it's a demo
+                    // header("Location: ?page=verify_otp&token=" . $userUuid);
+                }
             }
         } catch (PDOException $e) {
-            $regError = "Database Error: " . $e->getMessage();
+            $regError = 'Database Error: ' . $e->getMessage();
         }
     }
 }

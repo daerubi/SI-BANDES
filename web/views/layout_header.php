@@ -1,12 +1,17 @@
 <?php
 // layout_header.php - Extracted from dashboard.php
+
+// Simple User Agent Detection
+$userAgent = $_SERVER['HTTP_USER_AGENT'] ?? '';
+$isMobile = preg_match('/(android|bb\d+|meego).+mobile|avantgo|bada\/|blackberry|blazer|compal|elaine|fennec|hiptop|iemobile|ip(hone|od)|iris|kindle|lge |maemo|midp|mmp|mobile.+firefox|netfront|opera m(ob|in)i|palm( os)?|phone|p(ixi|re)\/|plucker|pocket|psp|series(4|6)0|symbian|treo|up\.(browser|link)|vodafone|wap|windows ce|xda|xiino/i', $userAgent);
+$deviceClass = $isMobile ? 'mobile-device' : 'desktop-device';
 ?>
 <!DOCTYPE html>
 <html lang="id">
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title><?php echo ucfirst($page ?? 'Dashboard'); ?> - CMS Bansos Desa</title>
     <link rel="icon" type="image/png" href="web/assets/img/favicon.png">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -16,23 +21,46 @@
             --sidebar-width: 260px;
             --primary-color: #667eea;
             --secondary-color: #764ba2;
+            --header-height: 70px;
         }
 
         body {
             font-family: 'Segoe UI', sans-serif;
             background-color: #f8f9fa;
+            /* New Background Image */
+            background-image: url('web/assets/img/dashboard_bg_main.jpg');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            min-height: 100vh;
+        }
+        
+        /* Overlay to ensure text readability over the background */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.85); /* White overlay with opacity */
+            z-index: -1;
         }
 
+        /* Sidebar Styling */
         .sidebar {
             width: var(--sidebar-width);
             height: 100vh;
             position: fixed;
             top: 0;
             left: 0;
-            background: linear-gradient(180deg, #2c3e50 0%, #34495e 100%);
+            background: rgba(44, 62, 80, 0.95); /* Slightly transparent specific sidebar bg */
+            backdrop-filter: blur(10px);
             color: white;
             z-index: 1000;
             padding-top: 20px;
+            transition: all 0.3s ease;
+            box-shadow: 4px 0 15px rgba(0,0,0,0.1);
         }
 
         .sidebar-brand {
@@ -50,9 +78,10 @@
         }
 
         .nav-item {
-            padding: 10px 20px;
+            padding: 12px 20px;
             color: rgba(255, 255, 255, 0.7);
-            display: block;
+            display: flex;
+            align-items: center;
             text-decoration: none;
             border-left: 4px solid transparent;
             transition: all 0.3s;
@@ -61,7 +90,7 @@
         .nav-item:hover,
         .nav-item.active {
             color: white;
-            background: rgba(255, 255, 255, 0.05);
+            background: rgba(255, 255, 255, 0.1);
             border-left-color: var(--primary-color);
         }
 
@@ -71,20 +100,56 @@
             margin-right: 10px;
         }
 
+        /* Main Content Styling */
         .main-content {
             margin-left: var(--sidebar-width);
             padding: 20px;
+            transition: all 0.3s ease;
+            min-height: 100vh;
         }
 
         .top-navbar {
-            background: white;
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
             padding: 15px 30px;
             border-radius: 10px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
             margin-bottom: 30px;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            height: var(--header-height);
+        }
+
+        /* Mobile Responsive */
+        @media (max-width: 991.98px) {
+            .sidebar {
+                margin-left: calc(var(--sidebar-width) * -1);
+            }
+            
+            .sidebar.show {
+                margin-left: 0;
+                box-shadow: 5px 0 15px rgba(0,0,0,0.3);
+            }
+
+            .main-content {
+                margin-left: 0;
+            }
+
+            .mobile-overlay {
+                display: none;
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100vw;
+                height: 100vh;
+                background: rgba(0,0,0,0.5);
+                z-index: 999;
+            }
+
+            .mobile-overlay.show {
+                display: block;
+            }
         }
         
         @media (min-width: 768px) {
@@ -96,10 +161,13 @@
     </style>
 </head>
 
-<body>
+<body class="<?php echo $deviceClass; ?>">
+
+    <!-- Mobile Overlay -->
+    <div class="mobile-overlay" id="mobileOverlay" onclick="toggleSidebar()"></div>
 
     <!-- Sidebar -->
-    <div class="sidebar">
+    <div class="sidebar" id="sidebar">
         <div class="sidebar-brand">
             <i class="fas fa-hands-helping"></i>
             <div>
@@ -112,6 +180,8 @@
             <a href="?page=dashboard" class="nav-item <?php echo ($page == 'dashboard') ? 'active' : ''; ?>">
                 <i class="fas fa-th-large"></i> Dashboard
             </a>
+            
+            <?php if (in_array($_SESSION['user']['role'], ['super_admin', 'admin', 'operator'])): ?>
             <a href="?page=penduduk" class="nav-item <?php echo ($page == 'penduduk') ? 'active' : ''; ?>">
                 <i class="fas fa-users"></i> Data Penduduk
             </a>
@@ -119,11 +189,33 @@
                 <i class="fas fa-mosque"></i> Fasilitas Desa
             </a>
             <a href="?page=bantuan" class="nav-item <?php echo ($page == 'bantuan') ? 'active' : ''; ?>">
-                <i class="fas fa-hand-holding-heart"></i> Usulan Bantuan
+                <i class="fas fa-hand-holding-heart"></i> Data Usulan
             </a>
+            <?php endif; ?>
+
+            <?php if ($_SESSION['user']['role'] === 'user'): ?>
+            <a href="?page=usulan" class="nav-item <?php echo ($page == 'usulan') ? 'active' : ''; ?>">
+                <i class="fas fa-edit"></i> Ajukan Usulan
+            </a>
+            <?php endif; ?>
+            
             <a href="?page=cek_bansos" class="nav-item <?php echo ($page == 'cek_bansos') ? 'active' : ''; ?>">
                 <i class="fas fa-search"></i> Cek Bansos
             </a>
+            
+            <!-- New Menu Items -->
+            <a href="?page=berita" class="nav-item <?php echo ($page == 'berita') ? 'active' : ''; ?>">
+                <i class="fas fa-newspaper"></i> Berita Desa
+            </a>
+            <a href="?page=info" class="nav-item <?php echo ($page == 'info') ? 'active' : ''; ?>">
+                <i class="fas fa-info-circle"></i> Informasi
+            </a>
+            <a href="?page=dokumentasi" class="nav-item <?php echo ($page == 'dokumentasi') ? 'active' : ''; ?>">
+                <i class="fas fa-images"></i> Dokumentasi
+            </a>
+
+            <?php if (in_array($_SESSION['user']['role'], ['super_admin', 'admin'])): ?>
+            <div class="mt-3 mb-2 px-3 text-white-50 small text-uppercase fw-bold">Admin Tools</div>
             <a href="?page=laporan" class="nav-item <?php echo ($page == 'laporan') ? 'active' : ''; ?>">
                 <i class="fas fa-file-alt"></i> Laporan
             </a>
@@ -133,7 +225,14 @@
             <a href="?page=settings" class="nav-item <?php echo ($page == 'settings') ? 'active' : ''; ?>">
                 <i class="fas fa-cogs"></i> Pengaturan
             </a>
-            <a href="?page=logout" class="nav-item text-danger mt-5">
+            <?php if ($_SESSION['user']['role'] === 'super_admin'): ?>
+            <a href="?page=system_update" class="nav-item <?php echo ($page == 'system_update') ? 'active' : ''; ?>">
+                <i class="fas fa-sync-alt"></i> Update Sistem
+            </a>
+            <?php endif; ?>
+            <?php endif; ?>
+            
+            <a href="?page=logout" class="nav-item text-danger mt-4">
                 <i class="fas fa-sign-out-alt"></i> Logout
             </a>
         </nav>
@@ -143,20 +242,34 @@
     <div class="main-content">
         <!-- Top Navbar -->
         <div class="top-navbar">
-            <h4 class="mb-0"><?php echo ucfirst($page ?? 'Dashboard'); ?></h4>
+            <div class="d-flex align-items-center">
+                <button class="btn btn-link text-dark d-lg-none me-3 p-0" onclick="toggleSidebar()">
+                    <i class="fas fa-bars fa-lg"></i>
+                </button>
+                <h4 class="mb-0 fw-bold"><?php echo ucfirst($page ?? 'Dashboard'); ?></h4>
+            </div>
+            
             <div class="d-flex align-items-center">
                 <div class="dropdown">
-                    <button class="btn btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                        <i class="fas fa-user-circle me-2"></i>
-                        <?php echo htmlspecialchars($_SESSION['user']['nama_lengkap'] ?? 'Admin'); ?>
+                    <button class="btn btn-light dropdown-toggle d-flex align-items-center border-0 bg-transparent" type="button" data-bs-toggle="dropdown">
+                        <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-2" style="width: 35px; height: 35px;">
+                            <?php echo strtoupper(substr($_SESSION['user']['nama_lengkap'] ?? 'A', 0, 1)); ?>
+                        </div>
+                        <span class="d-none d-md-block"><?php echo htmlspecialchars($_SESSION['user']['nama_lengkap'] ?? 'User'); ?></span>
                     </button>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="#">Profile</a></li>
-                        <li>
-                            <hr class="dropdown-divider">
-                        </li>
-                        <li><a class="dropdown-item text-danger" href="?page=logout">Logout</a></li>
+                    <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+                        <li><h6 class="dropdown-header">Login sebagai <?php echo ucfirst($_SESSION['user']['role']); ?></h6></li>
+                        <li><a class="dropdown-item" href="?page=profile"><i class="fas fa-user me-2"></i> Profil Saya</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item text-danger" href="?page=logout"><i class="fas fa-sign-out-alt me-2"></i> Logout</a></li>
                     </ul>
                 </div>
             </div>
         </div>
+
+    <script>
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('show');
+            document.getElementById('mobileOverlay').classList.toggle('show');
+        }
+    </script>

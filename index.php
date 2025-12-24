@@ -2,6 +2,7 @@
 session_start();
 
 // 1. Check if installed
+clearstatcache();
 if (!file_exists(__DIR__ . '/config/database.php')) {
     header('Location: install/');
     exit;
@@ -19,7 +20,13 @@ try {
     $pdo = new PDO($dsn, DB_USER, DB_PASS);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 } catch (PDOException $e) {
-    die('Database Connection Failed: ' . $e->getMessage());
+    echo "<div style='padding:50px; text-align:center; font-family:sans-serif;'>
+            <h2 style='color:#dc3545;'>Koneksi Database Gagal</h2>
+            <p>Sistem tidak dapat terhubung ke database. Silakan periksa file <code>config/database.php</code> anda.</p>
+            <p style='color:#6c757d; font-size:0.9em;'>Error: " . $e->getMessage() . "</p>
+            <a href='install/' style='display:inline-block; margin-top:20px; padding:10px 20px; background:#007bff; color:white; text-decoration:none; border-radius:5px;'>Jalankan Ulang Installer</a>
+          </div>";
+    exit;
 }
 
 // SECURITY HEADERS
@@ -87,69 +94,81 @@ if ($page === 'login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // 6. Registration Logic (Handled in view)
 // if ($page === 'register' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-//     require __DIR__ . '/web/controllers/auth_register.php';
+//     require __DIR__ . '/app/Controllers/auth_register.php';
 // }
 
 // 7. Usulan Logic
 if ($page === 'usulan' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    require __DIR__ . '/web/controllers/usulan_process.php';
+    require __DIR__ . '/app/Controllers/usulan_process.php';
 }
 
 // 8. Render Views
 switch ($page) {
     case 'login':
-        include __DIR__ . '/web/views/login.php';
+        include __DIR__ . '/app/Views/login.php';
         break;
     case 'register':
-        include __DIR__ . '/web/views/register.php';
+        include __DIR__ . '/app/Views/register.php';
         break;
     case 'cek_bansos':
-        include __DIR__ . '/web/views/cek_bansos.php';
+        include __DIR__ . '/app/Views/cek_bansos.php';
         break;
     case 'dashboard':
         $role = $_SESSION['user']['role'] ?? 'guest';
         if ($role === 'user') {
-            include __DIR__ . '/web/views/dashboard_user.php';
+            include __DIR__ . '/app/Views/dashboard_user.php';
         } else {
-            include __DIR__ . '/web/views/dashboard_admin.php';
+            include __DIR__ . '/app/Views/dashboard_admin.php';
         }
         break;
     case 'penduduk':
         checkRole(['super_admin', 'admin', 'operator']);
-        include __DIR__ . '/web/views/penduduk.php';
+        include __DIR__ . '/app/Views/penduduk.php';
         break;
     case 'fasilitas':  // New Feature
         checkRole(['super_admin', 'admin', 'operator']);
-        include __DIR__ . '/web/views/fasilitas.php';
+        include __DIR__ . '/app/Views/fasilitas.php';
         break;
     case 'bantuan':  // For Admin/Operator to view all suggestions
         checkRole(['super_admin', 'admin', 'operator']);
-        include __DIR__ . '/web/views/bantuan.php';
+        include __DIR__ . '/app/Views/bantuan.php';
         break;
     case 'usulan':  // For User to submit suggestions
-        include __DIR__ . '/web/views/usulan.php';
+        include __DIR__ . '/app/Views/usulan.php';
         break;
     case 'laporan':
         checkRole(['super_admin', 'admin']);
-        include __DIR__ . '/web/views/laporan.php';
+        include __DIR__ . '/app/Views/laporan.php';
         break;
     case 'pesan':
         checkRole(['super_admin', 'admin']);
-        include __DIR__ . '/web/views/pesan.php';
+        include __DIR__ . '/app/Views/pesan.php';
         break;
     case 'settings':
         checkRole(['super_admin', 'admin']);
-        include __DIR__ . '/web/views/settings.php';
+        include __DIR__ . '/app/Views/settings.php';
         break;
     case 'system_update':
         checkRole(['super_admin']);
-        include __DIR__ . '/web/views/system_update.php';
+        include __DIR__ . '/app/Views/system_update.php';
         break;
     case 'verify_otp':
-        include __DIR__ . '/web/views/verify_otp.php';
+        include __DIR__ . '/app/Views/verify_otp.php';
+        break;
+    case 'berita':
+        include __DIR__ . '/app/Views/berita.php';
+        break;
+    case 'info':
+        include __DIR__ . '/app/Views/info.php';
+        break;
+    case 'dokumentasi':
+        include __DIR__ . '/app/Views/dokumentasi.php';
+        break;
+    case 'profile':
+        include __DIR__ . '/app/Views/profile.php';
         break;
     case 'captcha':
-        include __DIR__ . '/web/controllers/captcha.php';
+        include __DIR__ . '/app/Controllers/captcha.php';
         break;
     default:
         echo "<div style='padding:20px; text-align:center;'><h3>404 Halaman Tidak Ditemukan</h3><a href='?page=dashboard'>Kembali ke Dashboard</a></div>";

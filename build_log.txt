@@ -1,0 +1,24 @@
+Entrypoint [1mmain[39m[22m =
+
+[1m[31mERROR[39m[22m in [1m[32mmain[39m[22m
+[1mModule [1m[31mnot found[39m[22m[1m: [1m[31mError[39m[22m[1m: Can't resolve './src' in 'D:\SI-BANDES'[39m[22m
+resolve './src' in 'D:\SI-BANDES'
+  using description file: D:\SI-BANDES\package.json (relative path: .)
+    Field 'browser' doesn't contain a valid alias configuration
+    using description file: D:\SI-BANDES\package.json (relative path: ./src)
+      no extension
+        Field 'browser' doesn't contain a valid alias configuration
+[1m[31m        D:\SI-BANDES\src doesn't exist[39m[22m
+      .js
+        Field 'browser' doesn't contain a valid alias configuration
+[1m[31m        D:\SI-BANDES\src.js doesn't exist[39m[22m
+      .json
+        Field 'browser' doesn't contain a valid alias configuration
+[1m[31m        D:\SI-BANDES\src.json doesn't exist[39m[22m
+      .wasm
+        Field 'browser' doesn't contain a valid alias configuration
+[1m[31m        D:\SI-BANDES\src.wasm doesn't exist[39m[22m
+      as directory
+[1m[31m        D:\SI-BANDES\src doesn't exist[39m[22m
+
+webpack 5.104.0 compiled with [1m[31m1 error[39m[22m in 74 ms

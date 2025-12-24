@@ -1,4 +1,15 @@
-<?php session_start(); ?>
+<?php
+session_start();
+
+// Prevent re-running installer if already configured
+if (file_exists(__DIR__ . '/../config/database.php')) {
+    header('Location: ../');
+    exit;
+}
+
+ini_set('display_errors', 0);
+error_reporting(0);
+?>
 <!DOCTYPE html>
 <html lang="id">
 
@@ -49,6 +60,7 @@
             align-items: center;
             justify-content: center;
             margin: 0 auto 1.5rem;
+            -webkit-backdrop-filter: blur(10px);
             backdrop-filter: blur(10px);
         }
 
@@ -123,6 +135,7 @@
             border-radius: 10px;
             text-align: center;
             color: white;
+            -webkit-backdrop-filter: blur(10px);
             backdrop-filter: blur(10px);
             transition: transform 0.3s;
         }
@@ -193,8 +206,6 @@
 <body>
     <div class="install-container">
         <?php
-        ini_set('display_errors', 0);
-
         // Installation steps
         $steps = [
             'welcome' => 'Selamat Datang',
@@ -246,19 +257,49 @@
                 renderRequirements();
                 break;
             case 'database':
+                if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+                    // Sanitize Inputs
+                    $_POST = array_map(function ($v) {
+                        return is_string($v) ? trim(strip_tags($v)) : $v;
+                    }, $_POST);
+                    processDatabase();
+                    return;
+                }
                 renderDatabase();
                 break;
             case 'admin':
+                if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+                    $_POST = array_map(function ($v) {
+                        return is_string($v) ? trim(strip_tags($v)) : $v;
+                    }, $_POST);
+                    processAdmin();
+                    return;
+                }
                 renderAdmin();
                 break;
             case 'desa':
+                if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+                    $_POST = array_map(function ($v) {
+                        return is_string($v) ? trim(strip_tags($v)) : $v;
+                    }, $_POST);
+                    processDesa();
+                    return;
+                }
                 renderDesa();
                 break;
             case 'settings':
+                if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+                    // Specific sanitization for settings
+                    processSettings();
+                    return;
+                }
                 renderSettings();
                 break;
             case 'complete':
                 renderComplete();
+                break;
+            case 'manual_config':
+                renderManualConfig();
                 break;
             default:
                 renderWelcome();
@@ -367,7 +408,8 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($requirements as $req):
+                                <?php
+                                foreach ($requirements as $req):
                                     $rowClass = $req['passed'] ? 'table-success' : ($req['required'] ? 'table-danger' : 'table-warning');
                                     ?>
                                     <tr class="requirement-row <?php echo $rowClass; ?>">
@@ -453,7 +495,7 @@
             }
 
             // Write permissions
-            $folders = ['../uploads', '../backups', '../logs', '../temp', '../config'];
+            $folders = ['../storage/uploads', '../storage/backups', '../storage/logs', '../storage/temp', '../config'];
             foreach ($folders as $folder) {
                 $path = __DIR__ . '/' . $folder;
                 $exists = file_exists($path);
@@ -526,10 +568,6 @@
 
         function renderDatabase()
         {
-            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-                processDatabase();
-                return;
-            }
             ?>
             <div class="card shadow-lg">
                 <div class="card-header bg-primary text-white">
@@ -716,93 +754,92 @@
                         }
                     </script>
                     <?php
-                    // Disable buffering and compression
-                    if (function_exists('apache_setenv')) {
-                        @apache_setenv('no-gzip', 1);
-                    }
-                    @ini_set('output_buffering', 0);
-                    @ini_set('zlib.output_compression', 0);
-                    @ini_set('implicit_flush', 1);
+                // Disable buffering and compression
+                if (function_exists('apache_setenv')) {
+                    @apache_setenv('no-gzip', 1);
+                }
+                @ini_set('output_buffering', 0);
+                @ini_set('zlib.output_compression', 0);
+                @ini_set('implicit_flush', 1);
 
-                    // Content type header is crucial
-                    header('Content-Type: text/html; charset=utf-8');
-                    header('Cache-Control: no-cache, must-revalidate');
-                    header('X-Accel-Buffering: no'); // Nginx
-            
-                    while (ob_get_level() > 0) {
-                        ob_end_flush();
-                    }
-                    ob_implicit_flush(1);
+                // Content type header is crucial
+                header('Content-Type: text/html; charset=utf-8');
+                header('Cache-Control: no-cache, must-revalidate');
+                header('X-Accel-Buffering: no');  // Nginx
 
-                    // Helper for flushing - sends enough data to overflow buffer
-                    function stream_flush()
-                    {
-                        echo str_pad('<!-- flush -->', 4096);
-                        if (function_exists('ob_flush'))
-                            @ob_flush();
-                        flush();
-                    }
+                while (ob_get_level() > 0) {
+                    ob_end_flush();
+                }
+                ob_implicit_flush(1);
 
-                    stream_flush(); // Initial flush
-            
-                    // Test connection
-                    $dsn = "mysql:host=$dbHost;port=$dbPort;charset=utf8mb4";
-                    $pdo = new PDO($dsn, $dbUser, $dbPass);
-                    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+                // Helper for flushing - sends enough data to overflow buffer
+                function stream_flush()
+                {
+                    echo str_pad('<!-- flush -->', 4096);
+                    if (function_exists('ob_flush'))
+                        @ob_flush();
+                    flush();
+                }
 
-                    echo "<script>log('Koneksi berhasil!', 'success', 10);</script>";
-                    stream_flush();
+                stream_flush();  // Initial flush
 
-                    // Create database if not exists
-                    echo "<script>log('Membuat database `$dbName`...', 'info', 15);</script>";
-                    stream_flush();
+                // Test connection
+                $dsn = "mysql:host=$dbHost;port=$dbPort;charset=utf8mb4";
+                $pdo = new PDO($dsn, $dbUser, $dbPass);
+                $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-                    $pdo->exec("CREATE DATABASE IF NOT EXISTS `$dbName` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-                    $pdo->exec("USE `$dbName`");
+                echo "<script>log('Koneksi berhasil!', 'success', 10);</script>";
+                stream_flush();
 
-                    // Store config in session
-                    $_SESSION['db_config'] = [
-                        'host' => $dbHost,
-                        'port' => $dbPort,
-                        'name' => $dbName,
-                        'user' => $dbUser,
-                        'pass' => $dbPass,
-                        'prefix' => $dbPrefix
-                    ];
+                // Create database if not exists
+                echo "<script>log('Membuat database `$dbName`...', 'info', 15);</script>";
+                stream_flush();
 
-                    // Create tables if requested
-                    $errorCount = 0;
-                    if (isset($_POST['create_tables'])) {
-                        $errorCount = createTables($pdo, $dbPrefix, true);
-                    }
+                $pdo->exec("CREATE DATABASE IF NOT EXISTS `$dbName` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+                $pdo->exec("USE `$dbName`");
 
-                    if ($errorCount === 0) {
-                        echo "<script>
+                // Store config in session
+                $_SESSION['db_config'] = [
+                    'host' => $dbHost,
+                    'port' => $dbPort,
+                    'name' => $dbName,
+                    'user' => $dbUser,
+                    'pass' => $dbPass,
+                    'prefix' => $dbPrefix
+                ];
+
+                // Create tables if requested
+                $errorCount = 0;
+                if (isset($_POST['create_tables'])) {
+                    $errorCount = createTables($pdo, $dbPrefix, true);
+                }
+
+                if ($errorCount === 0) {
+                    echo "<script>
                                     log('Instalasi Database Selesai!', 'success', 100);
                                     document.getElementById('status-text').innerText = 'Dialihkan ke langkah selanjutnya...';
                                     setTimeout(function(){ window.location = '?step=admin'; }, 2000);
                                 </script>";
-                    } else {
-                        echo "<script>
+                } else {
+                    echo "<script>
                                     log('Terdapat ' + $errorCount + ' kesalahan saat instalasi. Silakan periksa log di atas.', 'error', 100);
                                     document.getElementById('status-text').innerText = 'Instalasi Selesai dengan Error';
                                     document.getElementById('db-progress').classList.remove('bg-primary');
                                     document.getElementById('db-progress').classList.add('bg-danger');
                                 </script>";
-                        echo '<div class="alert alert-danger m-3 text-center">
+                    echo '<div class="alert alert-danger m-3 text-center">
                                     <h4><i class="fas fa-exclamation-triangle"></i> Terjadi Kesalahan</h4>
                                     <p>Terdapat ' . $errorCount . ' error saat membuat tabel database. Silakan periksa log untuk detailnya.</p>
                                     <a href="?step=database" class="btn btn-danger"><i class="fas fa-redo"></i> Ulangi Konfigurasi Database</a>
                                 </div>';
-                    }
-                    echo "</body></html>";
-                    exit;
-
+                }
+                echo '</body></html>';
+                exit;
             } catch (Exception $e) {
                 // If we are in the middle of streaming, we show error in the stream
                 echo "<script>log('ERROR: " . addslashes($e->getMessage()) . "', 'error'); alert('Terjadi kesalahan: " . addslashes($e->getMessage()) . "');</script>";
                 echo '<div class="alert alert-danger m-3">' . $e->getMessage() . ' <a href="?step=database" class="btn btn-sm btn-danger">Coba Lagi</a></div>';
-                echo "</body></html>";
+                echo '</body></html>';
                 exit;
             }
         }
@@ -810,9 +847,9 @@
         function createTables($pdo, $prefix, $verbose = false)
         {
             $errors = 0;
-            $sqlFile = __DIR__ . '/../database/schema_mysql.sql';
+            $sqlFile = __DIR__ . '/../app/Database/schema_mysql.sql';
             if (!file_exists($sqlFile)) {
-                throw new Exception("File schema_mysql.sql tidak ditemukan");
+                throw new Exception('File schema_mysql.sql tidak ditemukan di app/Database');
             }
 
             $sql = file_get_contents($sqlFile);
@@ -824,7 +861,7 @@
             }
 
             // Disable foreign key checks for bulk execution
-            $pdo->exec("SET FOREIGN_KEY_CHECKS=0");
+            $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
 
             // Split SQL into individual statements
             $statements = explode(';', $sql);
@@ -847,7 +884,7 @@
                         if ($verbose && $tableName) {
                             $count++;
                             $percent = 15 + (($count / $total) * 85);
-                            echo "<script>log('Berhasil membuat tabel: <b>" . $tableName . "</b>', 'success', " . $percent . ");</script>";
+                            echo "<script>log('Berhasil membuat tabel: <b>" . $tableName . "</b>', 'success', " . $percent . ');</script>';
                             stream_flush();
                             usleep(50000);
                         }
@@ -856,12 +893,11 @@
                         //    echo "<script>log('Menjalankan query...', 'info');</script>";
                         //    stream_flush();
                         // }
-        
                     } catch (PDOException $e) {
                         $errors++;
                         // Always log errors in verbose mode
                         if ($verbose) {
-                            $errorMsg = $tableName ? "Gagal membuat tabel <b>$tableName</b>" : "Gagal menjalankan query";
+                            $errorMsg = $tableName ? "Gagal membuat tabel <b>$tableName</b>" : 'Gagal menjalankan query';
                             $detail = addslashes($e->getMessage());
                             // Capture snippet of query for context
                             $snippet = addslashes(substr($statement, 0, 100));
@@ -873,16 +909,12 @@
             }
 
             // Re-enable foreign key checks
-            $pdo->exec("SET FOREIGN_KEY_CHECKS=1");
+            $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
             return $errors;
         }
 
         function renderAdmin()
         {
-            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-                processAdmin();
-                return;
-            }
             ?>
                 <div class="card shadow-lg">
                     <div class="card-header bg-primary text-white">
@@ -898,8 +930,8 @@
 
                                 <div class="col-md-6">
                                     <label class="form-label">Username *</label>
-                                    <input type="text" name="username" class="form-control" required minlength="4">
-                                    <div class="form-text">Minimal 4 karakter</div>
+                                    <input type="text" name="username" class="form-control" value="Admin" required minlength="4">
+                                    <div class="form-text">Default: Admin</div>
                                 </div>
 
                                 <div class="col-md-6">
@@ -910,14 +942,14 @@
 
                                 <div class="col-md-6">
                                     <label class="form-label">Password *</label>
-                                    <input type="password" name="password" class="form-control" required minlength="8"
+                                    <input type="text" name="password" class="form-control" value="Admin123" required minlength="8"
                                         id="password">
-                                    <div class="form-text">Minimal 8 karakter</div>
+                                    <div class="form-text">Default: Admin123 (Harap ubah setelah login)</div>
                                 </div>
 
                                 <div class="col-md-6">
                                     <label class="form-label">Konfirmasi Password *</label>
-                                    <input type="password" name="password_confirm" class="form-control" required
+                                    <input type="text" name="password_confirm" class="form-control" value="Admin123" required
                                         minlength="8" id="password_confirm">
                                 </div>
 
@@ -981,7 +1013,7 @@
                 $check = $pdo->prepare("SELECT id FROM {$prefix}users WHERE username = ? OR email = ?");
                 $check->execute([$username, $email]);
                 if ($check->rowCount() > 0) {
-                    throw new Exception("Username atau Email sudah terdaftar! Gunakan yang lain.");
+                    throw new Exception('Username atau Email sudah terdaftar! Gunakan yang lain.');
                 }
 
                 $stmt = $pdo->prepare("
@@ -993,19 +1025,16 @@
                 $stmt->execute([$username, $passwordHash, $namaLengkap, $nomorWa, $email]);
 
                 $_SESSION['admin_created'] = true;
-                header('Location: ?step=desa');
+                $_SESSION['admin_created'] = true;
+                echo "<script>window.location.href = '?step=desa';</script>";
                 exit;
             } catch (Exception $e) {
-                showError("Gagal Membuat Admin", $e->getMessage());
+                showError('Gagal Membuat Admin', $e->getMessage());
             }
         }
 
         function renderDesa()
         {
-            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-                processDesa();
-                return;
-            }
             ?>
                 <div class="card shadow-lg">
                     <div class="card-header bg-primary text-white">
@@ -1125,19 +1154,16 @@
                 ]);
 
                 $_SESSION['desa_configured'] = true;
-                header('Location: ?step=settings');
+                $_SESSION['desa_configured'] = true;
+                echo "<script>window.location.href = '?step=settings';</script>";
                 exit;
             } catch (Exception $e) {
-                showError("Gagal Menyimpan Data Desa", $e->getMessage());
+                showError('Gagal Menyimpan Data Desa', $e->getMessage());
             }
         }
 
         function renderSettings()
         {
-            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-                processSettings();
-                return;
-            }
             ?>
                 <div class="card shadow-lg">
                     <div class="card-header bg-primary text-white">
@@ -1258,18 +1284,22 @@
                 }
 
                 // Create config file
-                createConfigFile($dbConfig);
+                if (!createConfigFile($dbConfig)) {
+                    // If failed to write, go to manual config step
+                    $_SESSION['manual_config'] = generateConfigContent($dbConfig);
+                    echo "<script>window.location.href = '?step=manual_config';</script>";
+                    exit;
+                }
 
                 $_SESSION['installation_complete'] = true;
-                header('Location: ?step=complete');
+                echo "<script>window.location.href = '?step=complete';</script>";
                 exit;
             } catch (Exception $e) {
-                showError("Gagal Menyimpan Pengaturan", $e->getMessage());
+                showError('Gagal Menyimpan Pengaturan', $e->getMessage());
             }
         }
 
-
-        function createConfigFile($dbConfig)
+        function generateConfigContent($dbConfig)
         {
             $configContent = "<?php\n";
             $configContent .= "// Database Configuration\n";
@@ -1290,11 +1320,51 @@
             $configContent .= "define('SESSION_LIFETIME', 7200);\n\n";
             $configContent .= "// Paths\n";
             $configContent .= "define('BASE_PATH', dirname(__DIR__));\n";
-            $configContent .= "define('UPLOAD_PATH', BASE_PATH . '/uploads');\n";
-            $configContent .= "define('BACKUP_PATH', BASE_PATH . '/backups');\n";
-            $configContent .= "define('LOG_PATH', BASE_PATH . '/logs');\n";
+            $configContent .= "define('STORAGE_PATH', BASE_PATH . '/storage');\n";
+            $configContent .= "define('UPLOAD_PATH', STORAGE_PATH . '/uploads');\n";
+            $configContent .= "define('BACKUP_PATH', STORAGE_PATH . '/backups');\n";
+            $configContent .= "define('LOG_PATH', STORAGE_PATH . '/logs');\n";
+            $configContent .= "define('TEMP_PATH', STORAGE_PATH . '/temp');\n";
+            return $configContent;
+        }
 
-            file_put_contents(__DIR__ . '/../config/database.php', $configContent);
+        function createConfigFile($dbConfig)
+        {
+            $content = generateConfigContent($dbConfig);
+            return @file_put_contents(__DIR__ . '/../config/database.php', $content) !== false;
+        }
+
+        function renderManualConfig()
+        {
+            $content = $_SESSION['manual_config'] ?? '';
+            ?>
+            <div class="card shadow-lg">
+                <div class="card-header bg-warning text-dark">
+                     <h4 class="mb-0"><i class="fas fa-exclamation-triangle me-2"></i> Konfigurasi Manual Diperlukan</h4>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-warning">
+                        <p class="mb-0">Sistem <strong>gagal membuat file konfigurasi otomatis</strong> karena masalah perizinan (permission) folder pada hosting Anda.</p>
+                    </div>
+                    
+                    <p>Silakan ikuti langkah berikut:</p>
+                    <ol>
+                        <li>Buka <strong>File Manager</strong> di hosting Anda.</li>
+                        <li>Masuk ke folder <code>config</code>.</li>
+                        <li>Buat file baru bernama <code>database.php</code>.</li>
+                        <li>Copy & Paste kode di bawah ini ke dalamnya:</li>
+                    </ol>
+                    
+                    <textarea class="form-control font-monospace mb-4" rows="15" readonly onclick="this.select()"><?php echo htmlspecialchars($content); ?></textarea>
+                    
+                    <div class="d-flex justify-content-center">
+                        <a href="../" class="btn btn-success btn-lg shadow-sm">
+                            <i class="fas fa-check-circle me-2"></i> Saya Sudah Membuat File Tersebut
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <?php
         }
 
         function renderComplete()
@@ -1315,6 +1385,7 @@
                                 <li>Akun administrator telah dibuat</li>
                                 <li>Informasi desa telah disimpan</li>
                                 <li>Pengaturan sistem telah dikonfigurasi</li>
+                                <li class="text-danger fw-bold">PENTING: Segera ubah password default (Admin123) setelah login!</li>
                             </ul>
                         </div>
 

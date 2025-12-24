@@ -171,5 +171,5 @@ switch ($page) {
         include __DIR__ . '/app/Controllers/captcha.php';
         break;
     default:
-        echo "<div style='padding:20px; text-align:center;'><h3>404 Halaman Tidak Ditemukan</h3><a href='?page=dashboard'>Kembali ke Dashboard</a></div>";
+        include __DIR__ . '/app/Views/404.php';
 }

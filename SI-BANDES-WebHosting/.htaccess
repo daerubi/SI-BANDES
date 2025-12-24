@@ -1,0 +1,36 @@
+# ============================================
+# SI-BANDES - Apache Configuration
+# ============================================
+
+# 1. Basic Security
+Options -Indexes
+ServerSignature Off
+
+# 2. Redirect to Installer if database.php missing (Optional, handled by index.php)
+# RewriteEngine On
+# RewriteCond %{REQUEST_FILENAME} !-f
+# RewriteCond %{REQUEST_URI} !^/install/
+# RewriteCond %{DOCUMENT_ROOT}/config/database.php !-f
+# RewriteRule ^(.*)$ install/ [L,R=302]
+
+# 3. File Protection
+<Files "config/database.php">
+    Order Allow,Deny
+    Deny from all
+</Files>
+
+<Files ".env">
+    Order Allow,Deny
+    Deny from all
+</Files>
+
+<Files "integrity.php">
+    # Security: You might want to restrict access to this file
+    # Allow from 127.0.0.1
+</Files>
+
+# 4. PHP Settings for Hosting (uncomment if needed)
+# php_value upload_max_filesize 10M
+# php_value post_max_size 10M
+# php_value memory_limit 128M
+# php_value display_errors Off

@@ -1,7 +1,6 @@
 # ============================================
 # CMS BANSOS DESA - GIT IGNORE
 # ============================================
-
 # Environment files
 .env
 .env.local

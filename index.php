@@ -60,8 +60,8 @@ if ($page === 'logout') {
     exit;
 }
 
-// Redirect to login if not authenticated (except login/register)
-if (!$isLoggedIn && !in_array($page, ['login', 'register', 'cek_bansos', 'captcha'])) {
+// Redirect to login if not authenticated (except login/register/verify_otp)
+if (!$isLoggedIn && !in_array($page, ['login', 'register', 'verify_otp', 'cek_bansos', 'captcha'])) {
     header('Location: ?page=login');
     exit;
 }

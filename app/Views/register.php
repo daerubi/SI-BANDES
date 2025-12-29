@@ -49,12 +49,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     header('Location: ?page=verify_otp&token=' . $userUuid);
                     exit;
                 } else {
-                    // Fallback if API fails (e.g. invalid token)
-                    // Log error but allow proceed for Dev/Demo purposes so user isn't stuck
-                    $regError = 'Registrasi berhasil, namun gagal mengirim OTP (Cek Konfigurasi API). <br>Mode Dev OTP: ' . $otp . '<br>' . $send['message'];
+                    // Fallback if API fails - Still allow verification for Dev/Demo
+                    error_log('WhatsApp API Error: ' . $send['message'] . ' | OTP: ' . $otp . ' for user: ' . $username);
 
-                    // Allow to verify manually just to unblock flow if it's a demo
-                    // header("Location: ?page=verify_otp&token=" . $userUuid);
+                    // Redirect to verify page anyway (dev mode)
+                    header('Location: ?page=verify_otp&token=' . $userUuid . '&dev=1&otp=' . $otp);
+                    exit;
                 }
             }
         } catch (PDOException $e) {

@@ -3,6 +3,8 @@
 $error = '';
 $success = '';
 $uuid = $_GET['token'] ?? '';
+$devMode = isset($_GET['dev']) && $_GET['dev'] == '1';
+$devOtp = $_GET['otp'] ?? '';
 
 if (empty($uuid)) {
     header('Location: ?page=login');
@@ -63,6 +65,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         
         <?php if ($error): ?><div class="alert alert-danger py-2 small"><?php echo $error; ?></div><?php endif; ?>
         <?php if ($success): ?><div class="alert alert-success py-2 small"><?php echo $success; ?></div><?php endif; ?>
+        
+        <?php if ($devMode && $devOtp): ?>
+            <div class="alert alert-warning py-2 small">
+                <strong>Mode Development:</strong> WhatsApp API tidak tersedia.<br>
+                Kode OTP Anda: <strong class="fs-5"><?php echo htmlspecialchars($devOtp); ?></strong>
+            </div>
+        <?php endif; ?>
+
 
         <?php if (!$success): ?>
         <form method="POST" id="otpForm">

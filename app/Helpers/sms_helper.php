@@ -1,64 +1,49 @@
 <?php
 // app/Helpers/sms_helper.php
 
-/**
- * Send OTP via Free SMS Gateway (Simulated or Public API)
- */
 function sendSMSOTP($target, $otp, $pdo)
 {
     // Normalize target number
-    if (strpos($target, '08') === 0) {
-        $target = '62' . substr($target, 1);
-    }
+    $target = preg_replace('/[^0-9]/', '', $target);
 
-    $message = "SI-BANDES: Kode OTP Anda adalah $otp. Rahasiakan kode ini.";
-
-    // 1. Get Configuration for SMS
     try {
-        $stmt = $pdo->prepare('SELECT config_value FROM ' . DB_PREFIX . "system_config WHERE config_key = 'sms_api_key'");
+        $stmt = $pdo->prepare('SELECT config_key, config_value FROM ' . DB_PREFIX . "system_config WHERE config_key IN ('sms_api_key', 'zenziva_userkey', 'zenziva_passkey')");
         $stmt->execute();
-        $apiKey = $stmt->fetchColumn();
+        $configs = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+
+        $userkey = $configs['zenziva_userkey'] ?? '';
+        $passkey = $configs['zenziva_passkey'] ?? '';
     } catch (Exception $e) {
-        $apiKey = '';
+        $userkey = $passkey = '';
     }
 
-    // 2. Implementation for Free SMS (Example using a placeholder for free service)
-    // In this case, we'll log it for 'gratis' mode if no API key is provided,
-    // or use a service like Mediusms/Zenziva if configured.
+    $message = "Kode OTP SI-BANDES Anda: $otp. Jangan berikan kode ini kepada siapapun.";
 
-    if (empty($apiKey)) {
-        // Log to database for user to see in verify page if 'gratis' and no API
-        error_log("FREE SMS OTP for $target: $otp");
-        return ['status' => true, 'message' => 'OTP dikirim via Jalur Gratis (Simulasi).'];
+    if (empty($userkey)) {
+        error_log("SIMULATION SMS OTP for $target: $otp");
+        return ['status' => true, 'message' => 'Simulasi SMS Terkirim'];
     }
 
-    // Example implementation for a common ID SMS Gateway (Zenziva/Fonnte SMS)
+    // Zenziva SMS API
     $curl = curl_init();
-    // This is just a placeholder implementation
     curl_setopt_array($curl, array(
-        CURLOPT_URL => 'https://api.zenziva.net/smasapi/sendSMS',
+        CURLOPT_URL => 'https://console.zenziva.net/reguler/api/sendsms/',
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_ENCODING => '',
-        CURLOPT_MAXREDIRS => 10,
-        CURLOPT_TIMEOUT => 0,
-        CURLOPT_FOLLOWLOCATION => true,
-        CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-        CURLOPT_CUSTOMREQUEST => 'POST',
+        CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => array(
-            'userkey' => $apiKey,
-            'passkey' => 'YOUR_PASSKEY',  // Should be in config too
+            'userkey' => $userkey,
+            'passkey' => $passkey,
             'to' => $target,
-            'message' => $message,
+            'message' => $message
         ),
     ));
-
     $response = curl_exec($curl);
-    $error = curl_error($curl);
     curl_close($curl);
 
-    if ($error) {
-        return ['status' => false, 'message' => $error];
+    $res = json_decode($response, true);
+    if (isset($res['status']) && ($res['status'] == 1 || $res['status'] == 'success')) {
+        return ['status' => true, 'message' => 'SMS Berhasil dikirim'];
     }
 
-    return ['status' => true, 'response' => $response];
+    return ['status' => false, 'message' => $res['text'] ?? 'Gagal kirim SMS'];
 }

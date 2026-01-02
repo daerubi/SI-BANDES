@@ -5,6 +5,19 @@ require_once __DIR__ . '/../helpers/sms_helper.php';
 $regError = '';
 $regSuccess = '';
 
+// Fetch OTP Settings
+try {
+    $stmtCfg = $pdo->query('SELECT config_key, config_value FROM ' . DB_PREFIX . "system_config WHERE config_key IN ('enable_otp', 'enable_otp_wa', 'enable_otp_sms')");
+    $otpCfg = $stmtCfg->fetchAll(PDO::FETCH_KEY_PAIR);
+    
+    $enableOtp = ($otpCfg['enable_otp'] ?? '0') === '1';
+    $enableOtpWA = ($otpCfg['enable_otp_wa'] ?? '1') === '1';
+    $enableOtpSMS = ($otpCfg['enable_otp_sms'] ?? '1') === '1';
+} catch (Exception $e) {
+    $enableOtp = false; $enableOtpWA = true; $enableOtpSMS = true;
+}
+
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nama = trim($_POST['nama_lengkap']);
     $username = trim($_POST['username']);
@@ -44,6 +57,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($stmt->rowCount() > 0) {
                     $regError = 'Nomor HP <strong>' . htmlspecialchars($wa) . '</strong> sudah terdaftar! Gunakan nomor lain atau login jika sudah punya akun.';
                 } else {
+                    // Skip OTP if disabled globally
+                    if (!$enableOtp) {
+                        $hash = password_hash($pass, PASSWORD_DEFAULT);
+                        $stmt = $pdo->prepare('INSERT INTO ' . DB_PREFIX . "users (username, password_hash, nama_lengkap, nomor_wa, otp_verified, role, status, desa_id, created_at) VALUES (?, ?, ?, ?, 1, 'user', 'active', 1, NOW())");
+                        $stmt->execute([$username, $hash, $nama, $wa]);
+                        $regSuccess = 'Registrasi berhasil! Akun Anda telah aktif.';
+                        return;
+                    }
+
                     // Generate OTP
                     $otp = rand(100000, 999999);
 
@@ -176,23 +198,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                required>
                     </div>
                 </div>
+                <?php if ($enableOtpWA || $enableOtpSMS): ?>
                 <div class="mb-4">
                     <label class="form-label fw-bold">Kirim Kode Verifikasi (OTP) Melalui:</label>
                     <div class="d-flex gap-4 p-3 bg-light rounded-3 border">
+                        <?php if ($enableOtpWA): ?>
                         <div class="form-check">
                             <input class="form-check-input" type="radio" name="otp_method" id="method_wa" value="whatsapp" checked>
                             <label class="form-check-label" for="method_wa">
                                 <i class="fab fa-whatsapp text-success me-1"></i> WhatsApp
                             </label>
                         </div>
+                        <?php endif; ?>
+                        
+                        <?php if ($enableOtpSMS): ?>
                         <div class="form-check">
-                            <input class="form-check-input" type="radio" name="otp_method" id="method_sms" value="sms">
+                            <input class="form-check-input" type="radio" name="otp_method" id="method_sms" value="sms" <?php echo !$enableOtpWA ? 'checked' : ''; ?>>
                             <label class="form-check-label" for="method_sms">
                                 <i class="fas fa-sms text-primary me-1"></i> SMS Gratis
                             </label>
                         </div>
+                        <?php endif; ?>
                     </div>
                 </div>
+                <?php endif; ?>
 
                 <div class="d-grid gap-2">
                     <button type="submit" class="btn btn-primary shadow-sm">Daftar Sekarang</button>

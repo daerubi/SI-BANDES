@@ -25,6 +25,7 @@ CREATE TABLE `desa_info` (
   `logo_path` VARCHAR(255),
   `latitude` DECIMAL(10, 8),
   `longitude` DECIMAL(11, 8),
+  `map_zoom` INT(2) DEFAULT 15,
   `config_json` JSON,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -498,7 +499,10 @@ INSERT INTO `desa_info` (
     `provinsi`,
     `kode_pos`,
     `alamat_kantor`,
-    `email`
+    `email`,
+    `latitude`,
+    `longitude`,
+    `map_zoom`
   )
 VALUES (
     'DESA001',
@@ -508,7 +512,10 @@ VALUES (
     'Banten',
     '15550',
     'Jl. Masjid Baiturrahah No.01 Desa Kronjo',
-    'pemdeskronjo@gmail.com'
+    'pemdeskronjo@gmail.com',
+    -6.076643,
+    106.4288088,
+    15
   );
 -- Insert default system configurations
 INSERT INTO `system_config` (

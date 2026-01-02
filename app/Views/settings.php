@@ -49,8 +49,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_api') {
     try {
         $apiConfigs = [
+            'enable_otp' => isset($_POST['enable_otp']) ? '1' : '0',
+            'enable_otp_wa' => isset($_POST['enable_otp_wa']) ? '1' : '0',
+            'enable_otp_sms' => isset($_POST['enable_otp_sms']) ? '1' : '0',
+            'otp_provider' => $_POST['otp_provider'] ?? 'fonnte',
             'whatsapp_api_token' => $_POST['whatsapp_api_token'] ?? '',
-            'sms_api_key' => $_POST['sms_api_key'] ?? ''
+            'sms_api_key' => $_POST['sms_api_key'] ?? '',
+            'zenziva_userkey' => $_POST['zenziva_userkey'] ?? '',
+            'zenziva_passkey' => $_POST['zenziva_passkey'] ?? '',
+            'nusagateway_token' => $_POST['nusagateway_token'] ?? '',
+            'nusagateway_device' => $_POST['nusagateway_device'] ?? '',
+            'pabbly_webhook_url' => $_POST['pabbly_webhook_url'] ?? ''
         ];
 
         foreach ($apiConfigs as $key => $val) {
@@ -66,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // Handle Update Desa Info
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_desa') {
     try {
-        $stmt = $pdo->prepare('UPDATE ' . DB_PREFIX . 'desa_info SET nama_desa = ?, kode_desa = ?, kecamatan = ?, kabupaten = ?, provinsi = ?, alamat_kantor = ?, kode_pos = ?, email = ?, latitude = ?, longitude = ? WHERE id = 1');
+        $stmt = $pdo->prepare('UPDATE ' . DB_PREFIX . 'desa_info SET nama_desa = ?, kode_desa = ?, kecamatan = ?, kabupaten = ?, provinsi = ?, alamat_kantor = ?, kode_pos = ?, email = ?, latitude = ?, longitude = ?, map_zoom = ? WHERE id = 1');
         $stmt->execute([
             $_POST['nama_desa'],
             $_POST['kode_desa'],
@@ -77,7 +86,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $_POST['kode_pos'],
             $_POST['email'],
             $_POST['latitude'],
-            $_POST['longitude']
+            $_POST['longitude'],
+            $_POST['map_zoom'] ?? 15
         ]);
         $message = 'Info Desa berhasil diperbaharui.';
     } catch (Exception $e) {
@@ -269,14 +279,17 @@ include __DIR__ . '/layout_header.php';
                                     <i class="fas fa-info-circle me-1"></i> Klik pada peta untuk menentukan lokasi kantor desa secara akurat.
                                 </div>
                                 <div id="map-picker"></div>
-                                <div class="row g-2">
-                                    <div class="col-md-6">
+                                    <div class="col-md-5">
                                         <label class="form-label small">Latitude</label>
                                         <input type="text" name="latitude" id="lat" class="form-control" value="<?php echo htmlspecialchars($desa['latitude'] ?? ''); ?>" placeholder="-6.xxxx">
                                     </div>
-                                    <div class="col-md-6">
+                                    <div class="col-md-5">
                                         <label class="form-label small">Longitude</label>
                                         <input type="text" name="longitude" id="lng" class="form-control" value="<?php echo htmlspecialchars($desa['longitude'] ?? ''); ?>" placeholder="106.xxxx">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label small">Map Zoom</label>
+                                        <input type="number" name="map_zoom" id="map_zoom" class="form-control" value="<?php echo htmlspecialchars($desa['map_zoom'] ?? '15'); ?>" min="1" max="20">
                                     </div>
                                 </div>
                             </div>
@@ -327,10 +340,11 @@ include __DIR__ . '/layout_header.php';
 
             <script>
                 document.addEventListener('DOMContentLoaded', function() {
-                    var defaultLat = <?php echo !empty($desa['latitude']) ? $desa['latitude'] : '-6.2088'; ?>;
-                    var defaultLng = <?php echo !empty($desa['longitude']) ? $desa['longitude'] : '106.8456'; ?>;
+                    var defaultLat = <?php echo !empty($desa['latitude']) ? $desa['latitude'] : '-6.076643'; ?>;
+                    var defaultLng = <?php echo !empty($desa['longitude']) ? $desa['longitude'] : '106.4288088'; ?>;
+                    var defaultZoom = <?php echo !empty($desa['map_zoom']) ? $desa['map_zoom'] : '15'; ?>;
                     
-                    var map = L.map('map-picker').setView([defaultLat, defaultLng], 13);
+                    var map = L.map('map-picker').setView([defaultLat, defaultLng], defaultZoom);
                     
                     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -786,6 +800,44 @@ include __DIR__ . '/layout_header.php';
                         <input type="hidden" name="action" value="update_api">
                         
                         <div class="mb-4">
+                            <h6 class="fw-bold text-dark mb-3"><i class="fas fa-shield-alt me-2"></i> Pengaturan Global OTP</h6>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="enable_otp" name="enable_otp" 
+                                    <?php echo ($currentConfigs['enable_otp'] ?? '0') == '1' ? 'checked' : ''; ?>>
+                                <label class="form-check-label fw-bold" for="enable_otp">Aktifkan Verifikasi OTP saat Registrasi</label>
+                            </div>
+                            
+                            <div class="row g-3 ms-2">
+                                <div class="col-md-6">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="enable_otp_wa" name="enable_otp_wa" 
+                                            <?php echo ($currentConfigs['enable_otp_wa'] ?? '1') == '1' ? 'checked' : ''; ?>>
+                                        <label class="form-check-label" for="enable_otp_wa">Izinkan OTP via <b>WhatsApp</b></label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="enable_otp_sms" name="enable_otp_sms" 
+                                            <?php echo ($currentConfigs['enable_otp_sms'] ?? '1') == '1' ? 'checked' : ''; ?>>
+                                        <label class="form-check-label" for="enable_otp_sms">Izinkan OTP via <b>SMS</b></label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-bold font-sm">Pilih Provider OTP Utama</label>
+                            <select name="otp_provider" class="form-select mb-3" onchange="toggleProviderSettings(this.value)">
+                                <option value="fonnte" <?php echo ($currentConfigs['otp_provider'] ?? 'fonnte') == 'fonnte' ? 'selected' : ''; ?>>Fonnte (WhatsApp)</option>
+                                <option value="zenziva" <?php echo ($currentConfigs['otp_provider'] ?? 'fonnte') == 'zenziva' ? 'selected' : ''; ?>>Zenziva (WA/SMS)</option>
+                                <option value="nusagateway" <?php echo ($currentConfigs['otp_provider'] ?? 'fonnte') == 'nusagateway' ? 'selected' : ''; ?>>Nusagateway (WhatsApp)</option>
+                                <option value="pabbly" <?php echo ($currentConfigs['otp_provider'] ?? 'fonnte') == 'pabbly' ? 'selected' : ''; ?>>Pabbly Connect / Webhook</option>
+                            </select>
+                        </div>
+
+                        <hr>
+
+                        <div id="settings_fonnte" class="provider-settings mb-4">
                             <h6 class="fw-bold text-success mb-3"><i class="fab fa-whatsapp me-2"></i> WhatsApp Gateway (Fonnte)</h6>
                             <div class="row g-3">
                                 <div class="col-md-12">
@@ -797,16 +849,40 @@ include __DIR__ . '/layout_header.php';
                             </div>
                         </div>
 
-                        <hr>
+                        <div id="settings_zenziva" class="provider-settings mb-4" style="display:none;">
+                            <h6 class="fw-bold text-primary mb-3"><i class="fas fa-sms me-2"></i> Zenziva (WA & SMS)</h6>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">User Key</label>
+                                    <input type="text" name="zenziva_userkey" class="form-control" value="<?php echo htmlspecialchars($currentConfigs['zenziva_userkey'] ?? ''); ?>">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Pass Key</label>
+                                    <input type="password" name="zenziva_passkey" class="form-control" value="<?php echo htmlspecialchars($currentConfigs['zenziva_passkey'] ?? ''); ?>">
+                                </div>
+                            </div>
+                        </div>
 
-                        <div class="mb-4">
-                            <h6 class="fw-bold text-primary mb-3"><i class="fas fa-sms me-2"></i> SMS Gateway (Zenziva)</h6>
+                        <div id="settings_nusagateway" class="provider-settings mb-4" style="display:none;">
+                            <h6 class="fw-bold text-info mb-3"><i class="fas fa-server me-2"></i> Nusagateway (WhatsApp)</h6>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Token</label>
+                                    <input type="text" name="nusagateway_token" class="form-control" value="<?php echo htmlspecialchars($currentConfigs['nusagateway_token'] ?? ''); ?>">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">ID Device</label>
+                                    <input type="text" name="nusagateway_device" class="form-control" value="<?php echo htmlspecialchars($currentConfigs['nusagateway_device'] ?? ''); ?>">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="settings_pabbly" class="provider-settings mb-4" style="display:none;">
+                            <h6 class="fw-bold text-warning mb-3"><i class="fas fa-plug me-2"></i> Pabbly Connect Webhook</h6>
                             <div class="row g-3">
                                 <div class="col-md-12">
-                                    <label class="form-label">Zenziva User Key / API Key</label>
-                                    <input type="text" name="sms_api_key" class="form-control" 
-                                        value="<?php echo htmlspecialchars($currentConfigs['sms_api_key'] ?? ''); ?>" placeholder="Masukkan API Key SMS">
-                                    <div class="form-text small">Menu "SMS Gratis" saat pendaftaran menggunakan mode simulasi jika API Key kosong.</div>
+                                    <label class="form-label">Webhook URL</label>
+                                    <input type="url" name="pabbly_webhook_url" class="form-control" value="<?php echo htmlspecialchars($currentConfigs['pabbly_webhook_url'] ?? ''); ?>" placeholder="https://connect.pabbly.com/workflow/sendwebhookdata/...">
                                 </div>
                             </div>
                         </div>
@@ -821,11 +897,21 @@ include __DIR__ . '/layout_header.php';
                         </div>
 
                         <div class="text-end">
-                            <button class="btn btn-primary" type="submit"><i class="fas fa-save me-2"></i> Simpan Pengaturan API</button>
+                            <button type="submit" class="btn btn-primary px-5 rounded-pill shadow-sm">Simpan API & OTP</button>
                         </div>
                     </form>
                 </div>
             </div>
+
+            <script>
+                function toggleProviderSettings(val) {
+                    document.querySelectorAll('.provider-settings').forEach(el => el.style.display = 'none');
+                    const target = document.getElementById('settings_' + val);
+                    if (target) target.style.display = 'block';
+                }
+                // Initial trigger
+                toggleProviderSettings('<?php echo $currentConfigs['otp_provider'] ?? 'fonnte'; ?>');
+            </script>
         <?php endif; ?>
 
     </div>

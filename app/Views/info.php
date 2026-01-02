@@ -84,7 +84,8 @@ $desa = $stmt->fetch(PDO::FETCH_ASSOC);
     document.addEventListener('DOMContentLoaded', function() {
         var lat = <?php echo $desa['latitude']; ?>;
         var lng = <?php echo $desa['longitude']; ?>;
-        var map = L.map('village-map').setView([lat, lng], 15);
+        var zoom = <?php echo $desa['map_zoom'] ?? 15; ?>;
+        var map = L.map('village-map').setView([lat, lng], zoom);
         
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

@@ -73,7 +73,7 @@
     <div class="login-card">
         <div class="login-header">
             <i class="fas fa-user-circle fa-4x mb-3"></i>
-            <h4>Login Admin</h4>
+            <h4>Login</h4>
             <p class="mb-0 text-white-50">CMS Bansos Desa</p>
         </div>
         <div class="login-body">

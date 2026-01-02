@@ -5,334 +5,380 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description"
-        content="CMS Pendataan Bantuan Sosial Desa - Sistem lengkap untuk pendataan bantuan sosial tingkat desa">
-    <meta name="keywords" content="cms, bansos, desa, bantuan sosial, android, gps">
-    <meta name="author" content="Tim Pengembang Desa">
-    <title>CMS Bansos Desa - Sistem Pendataan Bantuan Sosial</title>
+        content="SI-BANDES - Sistem Informasi Bantuan Desa. Transparansi dan kemudahan dalam penyaluran bantuan sosial.">
+    <title>SI-BANDES | Beranda</title>
 
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Plus+Jakarta+Sans:wght@300;400;600;700&display=swap"
+        rel="stylesheet">
+
+    <!-- CSS Dependencies -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
 
     <style>
         :root {
-            --primary: #667eea;
-            --secondary: #764ba2;
-            --success: #10b981;
-            --danger: #ef4444;
-            --warning: #f59e0b;
+            --primary-gradient: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+            --glass-bg: rgba(255, 255, 255, 0.85);
+            --text-main: #1e293b;
+            --text-muted: #64748b;
         }
 
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            color: var(--text-main);
+            overflow-x: hidden;
+            background: #f8fafc;
+        }
+
+        /* Hero Section Styling */
+        .hero-section {
             min-height: 100vh;
-            padding: 2rem 0;
+            background: var(--primary-gradient);
+            position: relative;
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            padding-top: 80px;
         }
 
-        .hero {
-            text-align: center;
-            color: white;
-            padding: 3rem 0;
+        .hero-section::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: url('https://www.transparenttextures.com/patterns/cubes.png');
+            opacity: 0.1;
+            top: 0;
+            left: 0;
         }
 
-        .hero h1 {
-            font-size: 3rem;
-            font-weight: bold;
-            margin-bottom: 1rem;
+        .hero-shape {
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            width: 100%;
+            fill: #f8fafc;
         }
 
-        .hero p {
+        /* Glass Card */
+        .glass-card {
+            background: var(--glass-bg);
+            -webkit-backdrop-filter: blur(12px);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            border-radius: 24px;
+            padding: 2.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+        }
+
+        .main-title {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 800;
+            font-size: 3.5rem;
+            line-height: 1.1;
+            letter-spacing: -1.5px;
+            background: linear-gradient(to right, #ffffff, #e0e7ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 1.5rem;
+        }
+
+        .hero-desc {
             font-size: 1.25rem;
-            opacity: 0.9;
+            color: rgba(255, 255, 255, 0.9);
+            margin-bottom: 2.5rem;
+            max-width: 600px;
         }
 
-        .card {
-            border-radius: 15px;
+        /* Buttons */
+        .btn-premium {
+            padding: 1rem 2.5rem;
+            border-radius: 100px;
+            font-weight: 700;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 0.9rem;
+        }
+
+        .btn-premium-primary {
+            background: #ffffff;
+            color: #6366f1;
             border: none;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
-            transition: transform 0.3s;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
         }
 
-        .card:hover {
-            transform: translateY(-5px);
+        .btn-premium-primary:hover {
+            transform: scale(1.05) translateY(-3px);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.2);
+            background: #f8fafc;
+            color: #4f46e5;
         }
 
-        .feature-icon {
-            width: 80px;
-            height: 80px;
-            background: linear-gradient(135deg, var(--primary), var(--secondary));
-            border-radius: 50%;
+        .btn-premium-outline {
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            color: #ffffff;
+            background: transparent;
+        }
+
+        .btn-premium-outline:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: #ffffff;
+            color: #ffffff;
+        }
+
+        /* Feature Icons */
+        .feature-box {
+            background: white;
+            border-radius: 20px;
+            padding: 2rem;
+            height: 100%;
+            transition: all 0.3s ease;
+            border: 1px solid #e2e8f0;
+        }
+
+        .feature-box:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+            border-color: #6366f1;
+        }
+
+        .feature-icon-wrapper {
+            width: 60px;
+            height: 60px;
+            border-radius: 16px;
+            background: #f1f5f9;
             display: flex;
             align-items: center;
             justify-content: center;
-            margin: 0 auto 1rem;
-            color: white;
-            font-size: 2rem;
-        }
-
-        .btn-custom {
-            background: linear-gradient(135deg, var(--primary), var(--secondary));
-            border: none;
-            color: white;
-            padding: 0.75rem 2rem;
-            border-radius: 10px;
-            font-weight: 600;
+            margin-bottom: 1.5rem;
+            color: #6366f1;
+            font-size: 1.5rem;
             transition: all 0.3s;
         }
 
-        .btn-custom:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        .feature-box:hover .feature-icon-wrapper {
+            background: #6366f1;
             color: white;
+            transform: rotate(10deg);
         }
 
-        .stats {
+        /* Navbar */
+        .custom-nav {
             background: rgba(255, 255, 255, 0.1);
             -webkit-backdrop-filter: blur(10px);
             backdrop-filter: blur(10px);
-            border-radius: 15px;
-            padding: 2rem;
-            color: white;
-            margin: 2rem 0;
+            transition: all 0.3s;
         }
 
-        .stat-item {
-            text-align: center;
+        .custom-nav.scrolled {
+            background: rgba(255, 255, 255, 0.95);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
         }
 
-        .stat-number {
-            font-size: 2.5rem;
-            font-weight: bold;
+        .nav-link {
+            font-weight: 600;
+            color: white !important;
+            padding: 0.5rem 1.5rem !important;
         }
 
-        .stat-label {
-            opacity: 0.9;
+        .custom-nav.scrolled .nav-link {
+            color: var(--text-main) !important;
+        }
+
+        .navbar-brand {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 800;
+            color: white !important;
+            font-size: 1.5rem;
+        }
+
+        .custom-nav.scrolled .navbar-brand {
+            color: #6366f1 !important;
+        }
+
+        @media (max-width: 768px) {
+            .main-title {
+                font-size: 2.5rem;
+            }
+
+            .hero-section {
+                text-align: center;
+                padding-top: 100px;
+            }
+
+            .hero-desc {
+                margin-left: auto;
+                margin-right: auto;
+            }
+
+            .hero-img {
+                mix-blend-mode: multiply;
+                filter: hue-rotate(240deg);
+            }
+
+            .social-btn {
+                width: 40px;
+                height: 40px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+            .title-separator {
+                width: 80px;
+                height: 4px;
+            }
         }
     </style>
 </head>
 
 <body>
-    <div class="container">
-        <!-- Hero Section -->
-        <div class="hero">
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg fixed-top custom-nav" id="mainNav">
+        <div class="container">
+            <a class="navbar-brand" href="#" aria-label="Brand SI-BANDES">
+                <i class="fas fa-hands-helping me-2"></i>SI-BANDES
+            </a>
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navContent"
+                aria-controls="navContent" aria-expanded="false" aria-label="Toggle navigation">
+                <i class="fas fa-bars text-white" id="navIcon"></i>
+            </button>
+            <div class="collapse navbar-collapse" id="navContent">
+                <ul class="navbar-nav ms-auto mb-2 mb-lg-0 align-items-center">
+                    <li class="nav-item"><a class="nav-link" href="#">Beranda</a></li>
+                    <li class="nav-item"><a class="nav-link" href="?page=cek_bansos">Cek Penerima</a></li>
+                    <li class="nav-item"><a class="nav-link" href="?page=berita">Kabar Desa</a></li>
+                    <li class="nav-item"><a class="nav-link" href="?page=register">Daftar</a></li>
+                    <li class="nav-item ms-lg-3">
+                        <a href="index.php?page=login" class="btn btn-premium btn-premium-primary py-2 px-4 shadow-sm">
+                            <i class="fas fa-sign-in-alt me-2"></i>Masuk
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <header class="hero-section">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col-lg-7 animate__animated animate__fadeInLeft">
+                    <span class="badge bg-white text-primary px-3 py-2 rounded-pill fw-bold mb-3 shadow-sm">
+                        <i class="fas fa-sparkles me-1 text-warning"></i> VERSI 1.0 SELESAI
+                    </span>
+                    <h1 class="main-title">Modernisasi Layanan Bantuan Sosial Desa</h1>
+                    <p class="hero-desc">Sistem terpadu untuk pendataan, pengajuan, dan pemantauan bantuan sosial yang
+                        transparan, akurat, dan mudah diakses oleh seluruh warga desa.</p>
+                    <div class="d-flex flex-wrap gap-3">
+                        <a href="index.php?page=login" class="btn btn-premium btn-premium-primary">
+                            <i class="fas fa-paper-plane me-2"></i>Ajukan Usulan
+                        </a>
+                        <a href="?page=cek_bansos" class="btn btn-premium btn-premium-outline">
+                            <i class="fas fa-search me-2"></i>Cek Status
+                        </a>
+                    </div>
+                </div>
+                <div class="col-lg-5 d-none d-lg-block animate__animated animate__fadeInRight animate__delay-1s">
+                    <img src="https://img.freepik.com/free-vector/modern-social-protection-concept-illustration_114360-14227.jpg"
+                        alt="Hero Illustration" class="img-fluid rounded-4 shadow-lg scale-up hero-img">
+                </div>
+            </div>
+        </div>
+
+        <!-- Wave Shape -->
+        <svg class="hero-shape" viewBox="0 0 1440 320">
+            <path
+                d="M0,288L48,272C96,256,192,224,288,197.3C384,171,480,149,576,165.3C672,181,768,235,864,250.7C960,267,1056,245,1152,224C1248,203,1344,181,1392,170.7L1440,160L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z">
+            </path>
+        </svg>
+    </header>
+
+    <!-- Content Section -->
+    <main class="py-5">
+        <div class="container py-lg-5">
+            <div class="text-center mb-5">
+                <h6 class="text-primary fw-bold text-uppercase ls-2">Layanan Kami</h6>
+                <h2 class="fw-bold fs-1">Kemudahan dalam Satu Genggaman</h2>
+                <div class="mx-auto bg-primary rounded-pill mt-2 title-separator"></div>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-md-4">
+                    <div class="feature-box">
+                        <div class="feature-icon-wrapper">
+                            <i class="fas fa-user-check"></i>
+                        </div>
+                        <h4 class="fw-bold mb-3">Registrasi Mudah</h4>
+                        <p class="text-muted mb-0">Daftar akun warga secara online dengan verifikasi OTP WhatsApp yang
+                            instan dan aman.</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="feature-box">
+                        <div class="feature-icon-wrapper">
+                            <i class="fas fa-map-marked-alt"></i>
+                        </div>
+                        <h4 class="fw-bold mb-3">GPS Tagging</h4>
+                        <p class="text-muted mb-0">Setiap usulan dilengkapi data lokasi presisi untuk memudahkan
+                            verifikasi lapangan oleh petugas.</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="feature-box">
+                        <div class="feature-icon-wrapper">
+                            <i class="fas fa-shield-halved"></i>
+                        </div>
+                        <h4 class="fw-bold mb-3">Transparansi Data</h4>
+                        <p class="text-muted mb-0">Pantau status bantuan Anda secara real-time melalui panel dashboard
+                            yang intuitif dan transparan.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-dark text-white py-5">
+        <div class="container text-center">
             <div class="mb-4">
-                <i class="fas fa-hands-helping fa-5x"></i>
+                <h3 class="fw-bold"><i class="fas fa-hands-helping me-2 text-primary"></i>SI-BANDES</h3>
+                <p class="text-muted opacity-75">Sistem Informasi Bantuan Sosial Desa Plus</p>
             </div>
-            <h1>CMS Bansos Desa</h1>
-            <p>Sistem Pendataan Bantuan Sosial Tingkat Desa</p>
-            <p class="mb-4">
-                <span class="badge bg-light text-dark me-2">PHP 7.4+</span>
-                <span class="badge bg-light text-dark me-2">MySQL</span>
-                <span class="badge bg-light text-dark me-2">MongoDB</span>
-                <span class="badge bg-light text-dark">Android App</span>
-            </p>
+            <div class="mb-4 d-flex justify-content-center gap-3">
+                <a href="#" class="btn btn-outline-light rounded-circle social-btn" aria-label="Facebook"><i
+                        class="fab fa-facebook-f"></i></a>
+                <a href="#" class="btn btn-outline-light rounded-circle social-btn" aria-label="Instagram"><i
+                        class="fab fa-instagram"></i></a>
+                <a href="#" class="btn btn-outline-light rounded-circle social-btn" aria-label="Twitter"><i
+                        class="fab fa-twitter"></i></a>
+            </div>
+            <hr class="border-secondary opacity-25">
+            <p class="mb-0 small opacity-50">&copy; 2026 SI-BANDES Team. Dikembangkan untuk kemajuan desa.</p>
         </div>
-
-        <!-- Stats -->
-        <div class="stats">
-            <div class="row">
-                <div class="col-md-3 stat-item">
-                    <div class="stat-number">100%</div>
-                    <div class="stat-label">Database Ready</div>
-                </div>
-                <div class="col-md-3 stat-item">
-                    <div class="stat-number">100%</div>
-                    <div class="stat-label">API Complete</div>
-                </div>
-                <div class="col-md-3 stat-item">
-                    <div class="stat-number">13</div>
-                    <div class="stat-label">MySQL Tables</div>
-                </div>
-                <div class="col-md-3 stat-item">
-                    <div class="stat-number">5</div>
-                    <div class="stat-label">MongoDB Collections</div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Quick Actions -->
-        <div class="row g-4 mb-5">
-            <div class="col-md-4">
-                <div class="card h-100">
-                    <div class="card-body text-center p-4">
-                        <div class="feature-icon">
-                            <i class="fas fa-rocket"></i>
-                        </div>
-                        <h4>Mulai Instalasi</h4>
-                        <p class="text-muted">Install sistem dalam 5 menit dengan wizard otomatis</p>
-                        <a href="install/installer.php" class="btn btn-custom">
-                            <i class="fas fa-play-circle me-2"></i> Install Now
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-4">
-                <div class="card h-100">
-                    <div class="card-body text-center p-4">
-                        <div class="feature-icon">
-                            <i class="fas fa-book"></i>
-                        </div>
-                        <h4>Dokumentasi</h4>
-                        <p class="text-muted">Panduan lengkap instalasi, API, dan deployment</p>
-                        <a href="README.md" class="btn btn-custom">
-                            <i class="fas fa-book-open me-2"></i> Read Docs
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-4">
-                <div class="card h-100">
-                    <div class="card-body text-center p-4">
-                        <div class="feature-icon">
-                            <i class="fas fa-mobile-alt"></i>
-                        </div>
-                        <h4>Android App</h4>
-                        <p class="text-muted">Download APK atau build dari source code</p>
-                        <a href="#" class="btn btn-custom"
-                            onclick="alert('Aplikasi Android Sedang Dalam Pengembangan')">
-                            <i class="fas fa-download me-2"></i> Get APK
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Features -->
-        <div class="row g-4 mb-5">
-            <div class="col-12">
-                <div class="card">
-                    <div class="card-body p-4">
-                        <h3 class="text-center mb-4">Fitur Utama</h3>
-                        <div class="row g-4">
-                            <div class="col-md-6">
-                                <h5><i class="fas fa-check-circle text-success me-2"></i> Web CMS</h5>
-                                <ul>
-                                    <li>Registrasi dengan OTP WhatsApp</li>
-                                    <li>Multi-role (Super Admin, Admin, Operator, User)</li>
-                                    <li>Dashboard dengan statistik real-time</li>
-                                    <li>Usulan bantuan dengan upload dokumen</li>
-                                    <li>Export Excel & PDF dengan watermark</li>
-                                    <li>Cloud storage integration (10 providers)</li>
-                                    <li>Fuzzy search & activity logs</li>
-                                </ul>
-                            </div>
-                            <div class="col-md-6">
-                                <h5><i class="fas fa-check-circle text-success me-2"></i> Android App</h5>
-                                <ul>
-                                    <li>GPS tagging untuk foto</li>
-                                    <li>Offline mode dengan sync queue</li>
-                                    <li>Push notifications via Firebase</li>
-                                    <li>Camera integration dengan EXIF</li>
-                                    <li>Image compression otomatis</li>
-                                    <li>Real-time sync dengan server</li>
-                                    <li>Material Design 3</li>
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- API Info -->
-        <div class="row g-4 mb-5">
-            <div class="col-md-6">
-                <div class="card">
-                    <div class="card-body p-4">
-                        <h4><i class="fas fa-code me-2"></i> REST API</h4>
-                        <p class="text-muted">RESTful API dengan JWT authentication</p>
-                        <div class="bg-light p-3 rounded">
-                            <code>GET /api/health</code><br>
-                            <code>POST /api/auth/login</code><br>
-                            <code>POST /api/usulan</code><br>
-                            <code>GET /api/stats/dashboard</code>
-                        </div>
-                        <a href="api/" class="btn btn-sm btn-custom mt-3">
-                            <i class="fas fa-link me-2"></i> API Endpoint
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-6">
-                <div class="card">
-                    <div class="card-body p-4">
-                        <h4><i class="fas fa-database me-2"></i> Database</h4>
-                        <p class="text-muted">MySQL + MongoDB untuk performa optimal</p>
-                        <div class="row text-center">
-                            <div class="col-6">
-                                <h3 class="text-primary">13</h3>
-                                <small>MySQL Tables</small>
-                            </div>
-                            <div class="col-6">
-                                <h3 class="text-success">5</h3>
-                                <small>MongoDB Collections</small>
-                            </div>
-                        </div>
-                        <a href="app/Database/schema_mysql.sql" class="btn btn-sm btn-custom mt-3">
-                            <i class="fas fa-file-code me-2"></i> View Schema
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Quick Links -->
-        <div class="card">
-            <div class="card-body p-4">
-                <h4 class="text-center mb-4">Quick Links</h4>
-                <div class="row g-3">
-                    <div class="col-md-3">
-                        <a href="https://github.com/yourusername/cms-bansos-desa#readme"
-                            class="btn btn-outline-primary w-100">
-                            <i class="fas fa-book me-2"></i> README
-                        </a>
-                    </div>
-                    <div class="col-md-3">
-                        <a href="#" class="btn btn-outline-success w-100" onclick="alert('Dokumentasi segera hadir')">
-                            <i class="fas fa-rocket me-2"></i> Quick Start
-                        </a>
-                    </div>
-                    <div class="col-md-3">
-                        <a href="PANDUAN_INFINITYFREE.txt" class="btn btn-outline-info w-100">
-                            <i class="fas fa-server me-2"></i> Deployment
-                        </a>
-                    </div>
-                    <div class="col-md-3">
-                        <a href="#" class="btn btn-outline-warning w-100"
-                            onclick="alert('Struktur proyek dapat dilihat di folder root')">
-                            <i class="fas fa-folder-tree me-2"></i> Structure
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Footer -->
-        <div class="text-center text-white mt-5">
-            <p class="mb-2">
-                <strong>CMS Bansos Desa v1.0.0</strong>
-            </p>
-            <p class="mb-2">
-                <a href="https://github.com/yourusername/cms-bansos-desa" class="text-white me-3">
-                    <i class="fab fa-github"></i> GitHub
-                </a>
-                <a href="mailto:support@desabansos.id" class="text-white me-3">
-                    <i class="fas fa-envelope"></i> Email
-                </a>
-                <a href="LICENSE" class="text-white">
-                    <i class="fas fa-balance-scale"></i> MIT License
-                </a>
-            </p>
-            <p class="small opacity-75">
-                Dikembangkan oleh Tim Pengembang Desa &copy; 2025
-            </p>
-        </div>
-    </div>
+    </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        window.addEventListener('scroll', function () {
+            const nav = document.getElementById('mainNav');
+            const icon = document.getElementById('navIcon');
+            if (window.scrollY > 50) {
+                nav.classList.add('scrolled');
+                icon.classList.replace('text-white', 'text-dark');
+            } else {
+                nav.classList.remove('scrolled');
+                icon.classList.replace('text-dark', 'text-white');
+            }
+        });
+    </script>
 </body>
 
 </html>

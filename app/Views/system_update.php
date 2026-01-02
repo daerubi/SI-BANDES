@@ -13,21 +13,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     if (!$gitVersion) {
         $message = '<div class="alert alert-danger">Git tidak terdeteksi di server ini. Pastikan git terinstall.</div>';
     } else {
-        // 2. Perform Git Pull
-        // Assuming the application root is the current working directory or needs to be specified
-        // 2>&1 redirects stderr to stdout so we can see errors
-        $command = 'git pull origin master 2>&1';
-        $outputRaw = shell_exec($command);
-        $output = "<pre class='bg-dark text-white p-3 rounded mt-3'>" . htmlspecialchars($outputRaw) . '</pre>';
+        // 2. Perform Robust Git Update (Fetch and Reset to match remote)
+        // This ensures the local copy perfectly matches the repository
+        $commands = [
+            'git fetch --all 2>&1',
+            'git reset --hard origin/master 2>&1',
+            'git pull origin master 2>&1'
+        ];
 
-        if (strpos($outputRaw, 'Already up to date') !== false) {
-            $message = '<div class="alert alert-success">Sistem sudah versi terbaru.</div>';
+        $outputRaw = '';
+        foreach ($commands as $cmd) {
+            $outputRaw .= "Executing: $cmd\n";
+            $outputRaw .= shell_exec($cmd) . "\n\n";
+        }
+
+        $output = "<pre class='bg-dark text-white p-3 rounded mt-3' style='max-height: 400px; overflow: auto;'>" . htmlspecialchars($outputRaw) . '</pre>';
+
+        if (strpos($outputRaw, 'HEAD is now at') !== false || strpos($outputRaw, 'Already up to date') !== false) {
+            $message = '<div class="alert alert-success"><i class="fas fa-check-circle me-2"></i> Update berhasil disinkronkan! Sistem sekarang sesuai dengan versi GitHub terbaru.</div>';
         } elseif (strpos($outputRaw, 'error') !== false || strpos($outputRaw, 'fatal') !== false) {
-            $message = '<div class="alert alert-danger">Gagal melakukan update. Cek log output di bawah.</div>';
+            $message = '<div class="alert alert-danger"><i class="fas fa-exclamation-circle me-2"></i> Terjadi kendala saat sinkronisasi. Cek output terminal di bawah.</div>';
         } else {
-            $message = '<div class="alert alert-success">Update berhasil! Halaman akan direfresh...</div>';
-            // Optional: Auto refresh after a few seconds
-            header('Refresh: 3');
+            $message = '<div class="alert alert-warning">Update selesai dijalankan, silakan periksa status di bawah.</div>';
         }
 
         // Log activity (optional)

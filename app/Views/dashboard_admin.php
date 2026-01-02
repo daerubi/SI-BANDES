@@ -143,6 +143,34 @@ include __DIR__ . '/layout_header.php';
     <?php endif; ?>
 </div>
 
+<!-- Mobile App Download -->
+<div class="row mb-4 animate__animated animate__fadeInUp">
+    <div class="col-md-12">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+            <div class="card-body p-4 text-white">
+                <div class="row align-items-center">
+                    <div class="col-md-9">
+                        <h4 class="fw-bold mb-2"><i class="fas fa-mobile-screen-button me-2"></i> SiBansos Desa Plus Mobile (Android)</h4>
+                        <p class="opacity-75 mb-3">Tersedia untuk Android! Download aplikasi resmi untuk mempermudah pendaftaran usulan bantuan sosial, lengkap dengan fitur Foto Lokasi & GPS Accuracy.</p>
+                        <div class="d-flex gap-2">
+                            <a href="downloads/app-release.apk" class="btn btn-light rounded-pill px-4 fw-bold">
+                                <i class="fas fa-download me-2 text-primary"></i> Unduh APK
+                            </a>
+                            <a href="?page=dokumentasi#mobile" class="btn btn-outline-light rounded-pill px-4">
+                                <i class="fas fa-book me-2"></i> Tutorial Instalasi
+                            </a>
+                        </div>
+                    </div>
+                    <div class="col-md-3 text-end d-none d-md-block">
+                        <i class="fas fa-rocket fa-5x opacity-25"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
 <!-- Map View Section -->
 <div class="row mb-4">
     <div class="col-12">

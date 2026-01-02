@@ -1,6 +1,7 @@
+<?php
 // Register Logic
-require_once __DIR__ . '/../helpers/whatsapp_helper.php';
-require_once __DIR__ . '/../helpers/sms_helper.php';
+require_once __DIR__ . '/../Helpers/whatsapp_helper.php';
+require_once __DIR__ . '/../Helpers/sms_helper.php';
 
 $regError = '';
 $regSuccess = '';
@@ -9,14 +10,15 @@ $regSuccess = '';
 try {
     $stmtCfg = $pdo->query('SELECT config_key, config_value FROM ' . DB_PREFIX . "system_config WHERE config_key IN ('enable_otp', 'enable_otp_wa', 'enable_otp_sms')");
     $otpCfg = $stmtCfg->fetchAll(PDO::FETCH_KEY_PAIR);
-    
+
     $enableOtp = ($otpCfg['enable_otp'] ?? '0') === '1';
     $enableOtpWA = ($otpCfg['enable_otp_wa'] ?? '1') === '1';
     $enableOtpSMS = ($otpCfg['enable_otp_sms'] ?? '1') === '1';
 } catch (Exception $e) {
-    $enableOtp = false; $enableOtpWA = true; $enableOtpSMS = true;
+    $enableOtp = false;
+    $enableOtpWA = true;
+    $enableOtpSMS = true;
 }
-
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nama = trim($_POST['nama_lengkap']);

@@ -13,7 +13,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'delete' && isset($_GET['id'])
     $id = (int) $_GET['id'];
 
     // Get image before delete
-    $stmt = $pdo->prepare('SELECT gambar_utama FROM berita WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT gambar_utama FROM ' . DB_PREFIX . 'berita WHERE id = ?');
     $stmt->execute([$id]);
     $berita = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -24,7 +24,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'delete' && isset($_GET['id'])
         }
     }
 
-    $stmt = $pdo->prepare('DELETE FROM berita WHERE id = ?');
+    $stmt = $pdo->prepare('DELETE FROM ' . DB_PREFIX . 'berita WHERE id = ?');
     $stmt->execute([$id]);
 
     $_SESSION['success'] = 'Berita berhasil dihapus!';
@@ -85,18 +85,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
 
                 if ($gambarName) {
                     // Delete old image
-                    $stmt = $pdo->prepare('SELECT gambar_utama FROM berita WHERE id = ?');
+                    $stmt = $pdo->prepare('SELECT gambar_utama FROM ' . DB_PREFIX . 'berita WHERE id = ?');
                     $stmt->execute([$id]);
                     $oldBerita = $stmt->fetch(PDO::FETCH_ASSOC);
                     if ($oldBerita && $oldBerita['gambar_utama'] && file_exists(__DIR__ . '/../../storage/uploads/berita/' . $oldBerita['gambar_utama'])) {
                         unlink(__DIR__ . '/../../storage/uploads/berita/' . $oldBerita['gambar_utama']);
                     }
 
-                    $stmt = $pdo->prepare('UPDATE berita SET judul = ?, slug = ?, konten = ?, ringkasan = ?, gambar_utama = ?, kategori = ?, status = ?, is_featured = ?, published_at = ? WHERE id = ?');
+                    $stmt = $pdo->prepare('UPDATE ' . DB_PREFIX . 'berita SET judul = ?, slug = ?, konten = ?, ringkasan = ?, gambar_utama = ?, kategori = ?, status = ?, is_featured = ?, published_at = ? WHERE id = ?');
                     $publishedAt = $status === 'published' ? date('Y-m-d H:i:s') : null;
                     $stmt->execute([$judul, $slug, $konten, $ringkasan, $gambarName, $kategori, $status, $is_featured, $publishedAt, $id]);
                 } else {
-                    $stmt = $pdo->prepare('UPDATE berita SET judul = ?, slug = ?, konten = ?, ringkasan = ?, kategori = ?, status = ?, is_featured = ?, published_at = ? WHERE id = ?');
+                    $stmt = $pdo->prepare('UPDATE ' . DB_PREFIX . 'berita SET judul = ?, slug = ?, konten = ?, ringkasan = ?, kategori = ?, status = ?, is_featured = ?, published_at = ? WHERE id = ?');
                     $publishedAt = $status === 'published' ? date('Y-m-d H:i:s') : null;
                     $stmt->execute([$judul, $slug, $konten, $ringkasan, $kategori, $status, $is_featured, $publishedAt, $id]);
                 }
@@ -105,7 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
             } else {
                 // Insert
                 $publishedAt = $status === 'published' ? date('Y-m-d H:i:s') : null;
-                $stmt = $pdo->prepare('INSERT INTO berita (judul, slug, konten, ringkasan, gambar_utama, kategori, penulis_id, status, is_featured, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+                $stmt = $pdo->prepare('INSERT INTO ' . DB_PREFIX . 'berita (judul, slug, konten, ringkasan, gambar_utama, kategori, penulis_id, status, is_featured, published_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
                 $stmt->execute([$judul, $slug, $konten, $ringkasan, $gambarName, $kategori, $_SESSION['user']['id'], $status, $is_featured, $publishedAt]);
 
                 $_SESSION['success'] = 'Berita berhasil ditambahkan!';
@@ -133,7 +133,7 @@ $params = [];
 
 // For public view, only show published
 if (!$isAdmin) {
-    $where[] = 'status = ?';
+    $where[] = 'b.status = ?';
     $params[] = 'published';
 }
 
@@ -152,15 +152,15 @@ if ($kategori_filter) {
 $whereClause = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
 // Get total count
-$stmt = $pdo->prepare("SELECT COUNT(*) FROM berita $whereClause");
+$stmt = $pdo->prepare('SELECT COUNT(*) FROM ' . DB_PREFIX . "berita b $whereClause");
 $stmt->execute($params);
 $totalItems = $stmt->fetchColumn();
 $totalPages = ceil($totalItems / $perPage);
 
 // Get berita items
-$stmt = $pdo->prepare("SELECT b.*, u.nama_lengkap as penulis_name 
-                       FROM berita b 
-                       LEFT JOIN users u ON b.penulis_id = u.id 
+$stmt = $pdo->prepare('SELECT b.*, u.nama_lengkap as penulis_name 
+                       FROM ' . DB_PREFIX . 'berita b 
+                       LEFT JOIN ' . DB_PREFIX . "users u ON b.penulis_id = u.id 
                        $whereClause 
                        ORDER BY b.is_featured DESC, b.published_at DESC, b.created_at DESC 
                        LIMIT $perPage OFFSET $offset");
@@ -171,7 +171,7 @@ $beritaItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
 $editData = null;
 if (isset($_GET['edit']) && !empty($_GET['edit']) && $isAdmin) {
     $editId = (int) $_GET['edit'];
-    $stmt = $pdo->prepare('SELECT * FROM berita WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'berita WHERE id = ?');
     $stmt->execute([$editId]);
     $editData = $stmt->fetch(PDO::FETCH_ASSOC);
 }
@@ -180,13 +180,13 @@ if (isset($_GET['edit']) && !empty($_GET['edit']) && $isAdmin) {
 $beritaDetail = null;
 if (isset($_GET['slug']) && !empty($_GET['slug'])) {
     $slug = $_GET['slug'];
-    $stmt = $pdo->prepare('SELECT b.*, u.nama_lengkap as penulis_name FROM berita b LEFT JOIN users u ON b.penulis_id = u.id WHERE b.slug = ? AND b.status = ?');
+    $stmt = $pdo->prepare('SELECT b.*, u.nama_lengkap as penulis_name FROM ' . DB_PREFIX . 'berita b LEFT JOIN ' . DB_PREFIX . 'users u ON b.penulis_id = u.id WHERE b.slug = ? AND b.status = ?');
     $stmt->execute([$slug, 'published']);
     $beritaDetail = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if ($beritaDetail) {
         // Increment views
-        $pdo->prepare('UPDATE berita SET views = views + 1 WHERE id = ?')->execute([$beritaDetail['id']]);
+        $pdo->prepare('UPDATE ' . DB_PREFIX . 'berita SET views = views + 1 WHERE id = ?')->execute([$beritaDetail['id']]);
     }
 }
 ?>

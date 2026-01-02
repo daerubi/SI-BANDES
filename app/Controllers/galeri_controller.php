@@ -5,20 +5,17 @@
  * Handles gallery/documentation management
  */
 
-// Check if user is logged in
-if (!$isLoggedIn) {
-    header('Location: ?page=login');
-    exit;
-}
+// Check if user is logged in for admin functions
+$isAdmin = in_array($userRole, ['super_admin', 'admin', 'operator']);
 
 // Handle AJAX requests
-if (isset($_GET['action']) && $_GET['action'] === 'delete' && isset($_GET['id'])) {
+if (isset($_GET['action']) && $_GET['action'] === 'delete' && isset($_GET['id']) && $isAdmin) {
     checkRole(['super_admin', 'admin', 'operator']);
 
     $id = (int) $_GET['id'];
 
     // Get file info before delete
-    $stmt = $pdo->prepare('SELECT foto FROM galeri WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT foto FROM ' . DB_PREFIX . 'galeri WHERE id = ?');
     $stmt->execute([$id]);
     $galeri = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -30,7 +27,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'delete' && isset($_GET['id'])
         }
 
         // Delete from database
-        $stmt = $pdo->prepare('DELETE FROM galeri WHERE id = ?');
+        $stmt = $pdo->prepare('DELETE FROM ' . DB_PREFIX . 'galeri WHERE id = ?');
         $stmt->execute([$id]);
 
         $_SESSION['success'] = 'Galeri berhasil dihapus!';
@@ -41,7 +38,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'delete' && isset($_GET['id'])
 }
 
 // Handle form submission
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAdmin) {
     checkRole(['super_admin', 'admin', 'operator']);
 
     $judul = trim($_POST['judul']);
@@ -95,24 +92,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 if ($fotoName) {
                     // Delete old file
-                    $stmt = $pdo->prepare('SELECT foto FROM galeri WHERE id = ?');
+                    $stmt = $pdo->prepare('SELECT foto FROM ' . DB_PREFIX . 'galeri WHERE id = ?');
                     $stmt->execute([$id]);
                     $oldGaleri = $stmt->fetch(PDO::FETCH_ASSOC);
                     if ($oldGaleri && file_exists(__DIR__ . '/../../storage/uploads/galeri/' . $oldGaleri['foto'])) {
                         unlink(__DIR__ . '/../../storage/uploads/galeri/' . $oldGaleri['foto']);
                     }
 
-                    $stmt = $pdo->prepare('UPDATE galeri SET judul = ?, deskripsi = ?, foto = ?, kategori = ?, tanggal_foto = ?, lokasi = ?, status = ? WHERE id = ?');
+                    $stmt = $pdo->prepare('UPDATE ' . DB_PREFIX . 'galeri SET judul = ?, deskripsi = ?, foto = ?, kategori = ?, tanggal_foto = ?, lokasi = ?, status = ? WHERE id = ?');
                     $stmt->execute([$judul, $deskripsi, $fotoName, $kategori, $tanggal_foto, $lokasi, $status, $id]);
                 } else {
-                    $stmt = $pdo->prepare('UPDATE galeri SET judul = ?, deskripsi = ?, kategori = ?, tanggal_foto = ?, lokasi = ?, status = ? WHERE id = ?');
+                    $stmt = $pdo->prepare('UPDATE ' . DB_PREFIX . 'galeri SET judul = ?, deskripsi = ?, kategori = ?, tanggal_foto = ?, lokasi = ?, status = ? WHERE id = ?');
                     $stmt->execute([$judul, $deskripsi, $kategori, $tanggal_foto, $lokasi, $status, $id]);
                 }
 
                 $_SESSION['success'] = 'Galeri berhasil diupdate!';
             } else {
                 // Insert
-                $stmt = $pdo->prepare('INSERT INTO galeri (judul, deskripsi, foto, kategori, tanggal_foto, lokasi, uploaded_by, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+                $stmt = $pdo->prepare('INSERT INTO ' . DB_PREFIX . 'galeri (judul, deskripsi, foto, kategori, tanggal_foto, lokasi, uploaded_by, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
                 $stmt->execute([$judul, $deskripsi, $fotoName, $kategori, $tanggal_foto, $lokasi, $_SESSION['user']['id'], $status]);
 
                 $_SESSION['success'] = 'Galeri berhasil ditambahkan!';
@@ -138,6 +135,12 @@ $offset = ($page_num - 1) * $perPage;
 $where = [];
 $params = [];
 
+// For public view, only show published
+if (!$isAdmin) {
+    $where[] = 'g.status = ?';
+    $params[] = 'published';
+}
+
 if ($search) {
     $where[] = '(judul LIKE ? OR deskripsi LIKE ? OR lokasi LIKE ?)';
     $params[] = "%$search%";
@@ -153,15 +156,15 @@ if ($kategori_filter) {
 $whereClause = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
 // Get total count
-$stmt = $pdo->prepare("SELECT COUNT(*) FROM galeri $whereClause");
+$stmt = $pdo->prepare('SELECT COUNT(*) FROM ' . DB_PREFIX . "galeri g $whereClause");
 $stmt->execute($params);
 $totalItems = $stmt->fetchColumn();
 $totalPages = ceil($totalItems / $perPage);
 
 // Get galeri items
-$stmt = $pdo->prepare("SELECT g.*, u.nama_lengkap as uploader_name 
-                       FROM galeri g 
-                       LEFT JOIN users u ON g.uploaded_by = u.id 
+$stmt = $pdo->prepare('SELECT g.*, u.nama_lengkap as uploader_name 
+                       FROM ' . DB_PREFIX . 'galeri g 
+                       LEFT JOIN ' . DB_PREFIX . "users u ON g.uploaded_by = u.id 
                        $whereClause 
                        ORDER BY g.created_at DESC 
                        LIMIT $perPage OFFSET $offset");
@@ -172,7 +175,7 @@ $galeriItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
 $editData = null;
 if (isset($_GET['edit']) && !empty($_GET['edit'])) {
     $editId = (int) $_GET['edit'];
-    $stmt = $pdo->prepare('SELECT * FROM galeri WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'galeri WHERE id = ?');
     $stmt->execute([$editId]);
     $editData = $stmt->fetch(PDO::FETCH_ASSOC);
 }

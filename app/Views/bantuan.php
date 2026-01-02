@@ -16,10 +16,16 @@ if (isset($_GET['action']) && $_GET['action'] === 'export') {
     // Add BOM for Excel UTF-8 recognition
     fprintf($output, chr(0xEF) . chr(0xBB) . chr(0xBF));
 
-    // Headers (Semicolon separator for Excel in ID/EU)
-    fputcsv($output, ['Kode', 'Tanggal', 'Nama Lengkap', 'NIK', 'KK', 'Kategori', 'Status', 'Alamat', 'Keterangan'], ';');
+    $filterKategori = $_GET['kategori'] ?? '';
+    $whereHtml = '';
+    $params = [];
+    if (!empty($filterKategori)) {
+        $whereHtml = ' WHERE kategori_bantuan = ? ';
+        $params[] = $filterKategori;
+    }
 
-    $stmt = $pdo->query('SELECT * FROM ' . DB_PREFIX . 'usulan_bantuan ORDER BY tanggal_usulan DESC');
+    $stmt = $pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'usulan_bantuan ' . $whereHtml . ' ORDER BY tanggal_usulan DESC');
+    $stmt->execute($params);
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
         fputcsv($output, [
             $row['kode_usulan'],
@@ -39,7 +45,16 @@ if (isset($_GET['action']) && $_GET['action'] === 'export') {
 
 // 1.b Handle Print / PDF View
 if (isset($_GET['action']) && $_GET['action'] === 'print') {
-    $stmt = $pdo->query('SELECT * FROM ' . DB_PREFIX . 'usulan_bantuan ORDER BY tanggal_usulan DESC');
+    $filterKategori = $_GET['kategori'] ?? '';
+    $whereHtml = '';
+    $params = [];
+    if (!empty($filterKategori)) {
+        $whereHtml = ' WHERE kategori_bantuan = ? ';
+        $params[] = $filterKategori;
+    }
+
+    $stmt = $pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'usulan_bantuan ' . $whereHtml . ' ORDER BY tanggal_usulan DESC');
+    $stmt->execute($params);
     $usulan = $stmt->fetchAll(PDO::FETCH_ASSOC);
     ?>
     <!DOCTYPE html>
@@ -58,32 +73,64 @@ if (isset($_GET['action']) && $_GET['action'] === 'print') {
     <body onload="window.print()">
         <div class="container-fluid mt-3">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h3 class="fw-bold">Laporan Data Usulan Bantuan</h3>
-                <button class="btn btn-secondary no-print" onclick="window.history.back()">Kembali</button>
+                <h3 class="fw-bold">Laporan Data Usulan Bantuan <?php echo !empty($filterKategori) ? ' - ' . ucfirst(str_replace('_', ' ', $filterKategori)) : ''; ?></h3>
+                <div class="no-print">
+                    <button class="btn btn-secondary me-2" onclick="window.history.back()">Kembali</button>
+                    <?php if (!isset($_GET['photos'])): ?>
+                    <a href="?page=bantuan&action=print&photos=1&kategori=<?php echo $filterKategori; ?>" class="btn btn-primary">Cetak dengan Foto</a>
+                    <?php endif; ?>
+                </div>
             </div>
-            <p>Tanggal Cetak: <?php echo date('d-m-Y H:i'); ?></p>
+            <p>Tanggal Cetak: <?php echo date('d-m-Y H:i'); ?> | Kategori: <?php echo !empty($filterKategori) ? ucfirst(str_replace('_', ' ', $filterKategori)) : 'Semua'; ?></p>
             <table class="table table-bordered">
                 <thead>
                     <tr>
-                        <th>Kode</th>
-                        <th>Tanggal</th>
-                        <th>Nama Lengkap</th>
-                        <th>NIK</th>
-                        <th>Kategori</th>
-                        <th>Status</th>
-                        <th>Alamat</th>
+                        <th style="width: 100px;">Kode</th>
+                        <th style="width: 80px;">Tanggal</th>
+                        <th>Identitas Pemohon</th>
+                        <th style="width: 150px;">Kategori & Status</th>
+                        <th>Alamat & Kebutuhan</th>
+                        <th style="width: 300px;">Lampiran (Foto)</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php foreach ($usulan as $row): ?>
                     <tr>
-                        <td><?php echo $row['kode_usulan']; ?></td>
-                        <td><?php echo $row['tanggal_usulan']; ?></td>
-                        <td><?php echo htmlspecialchars($row['nama_lengkap']); ?></td>
-                        <td><?php echo $row['nik']; ?></td>
-                        <td><?php echo $row['kategori_bantuan']; ?></td>
-                        <td><?php echo strtoupper($row['status']); ?></td>
-                        <td><?php echo htmlspecialchars($row['alamat_lengkap']); ?></td>
+                        <td class="fw-bold"><?php echo $row['kode_usulan']; ?></td>
+                        <td><?php echo date('d/m/y', strtotime($row['tanggal_usulan'])); ?></td>
+                        <td>
+                            <b><?php echo htmlspecialchars($row['nama_lengkap']); ?></b><br>
+                            <small class="text-muted">NIK: <?php echo $row['nik']; ?></small><br>
+                            <small class="text-muted">KK: <?php echo $row['no_kk']; ?></small>
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark border"><?php echo ucfirst(str_replace('_', ' ', $row['kategori_bantuan'])); ?></span><br>
+                            <small class="fw-bold text-<?php echo $row['status'] == 'disetujui' ? 'success' : ($row['status'] == 'ditolak' ? 'danger' : 'warning'); ?>">
+                                [<?php echo strtoupper($row['status']); ?>]
+                            </small>
+                        </td>
+                        <td>
+                            <small><b>Alamat:</b> <?php echo htmlspecialchars($row['alamat_lengkap']); ?></small><br>
+                            <div class="mt-1 small text-secondary italic">"<?php echo htmlspecialchars($row['deskripsi_kebutuhan']); ?>"</div>
+                        </td>
+                        <td>
+                            <div class="d-flex gap-2">
+                                <div class="text-center">
+                                    <img src="uploads/<?php echo $row['file_ktp']; ?>" style="width: 90px; height: 60px; object-fit: cover; border: 1px solid #ccc;" onerror="this.style.display='none'">
+                                    <div style="font-size: 8px;">KTP</div>
+                                </div>
+                                <div class="text-center">
+                                    <img src="uploads/<?php echo $row['foto_rumah_depan']; ?>" style="width: 90px; height: 60px; object-fit: cover; border: 1px solid #ccc;" onerror="this.style.display='none'">
+                                    <div style="font-size: 8px;">RUMAH</div>
+                                </div>
+                                <?php if ($row['foto_rumah_dalam']): ?>
+                                <div class="text-center">
+                                    <img src="uploads/<?php echo $row['foto_rumah_dalam']; ?>" style="width: 90px; height: 60px; object-fit: cover; border: 1px solid #ccc;" onerror="this.style.display='none'">
+                                    <div style="font-size: 8px;">INTERIOR</div>
+                                </div>
+                                <?php endif; ?>
+                            </div>
+                        </td>
                     </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -195,31 +242,60 @@ if (isset($_GET['action']) && $_GET['action'] === 'detail' && isset($_GET['id'])
         <div class="col-lg-4">
             <div class="card border-0 shadow-sm rounded-4 mb-4">
                 <div class="card-header bg-white border-bottom py-3">
-                    <h5 class="mb-0 card-title fw-bold text-warning"><i class="fas fa-folder-open me-2"></i> Lampiran</h5>
+                    <h5 class="mb-0 card-title fw-bold text-warning"><i class="fas fa-images me-2"></i> Lampiran & Bukti</h5>
                 </div>
-                <div class="card-body p-0">
-                    <div class="list-group list-group-flush">
-                        <a href="uploads/<?php echo $row['file_ktp']; ?>" target="_blank" class="list-group-item list-group-item-action d-flex align-items-center p-3">
-                            <i class="fas fa-id-card fa-2x text-secondary me-3"></i>
-                            <div>
-                                <div class="fw-bold">KTP</div>
-                                <small class="text-muted">Klik untuk lihat</small>
+                <div class="card-body p-3">
+                    <div class="row g-3">
+                        <!-- KTP -->
+                        <div class="col-12">
+                            <label class="small text-muted text-uppercase fw-bold mb-2 d-block">Identitas (KTP)</label>
+                            <div class="position-relative group">
+                                <img src="uploads/<?php echo $row['file_ktp']; ?>" class="img-fluid rounded-3 border shadow-sm w-100 img-viewer" data-caption="KTP: <?php echo htmlspecialchars($row['nama_lengkap']); ?>" style="height: 180px; object-fit: cover;" onerror="this.src='https://placehold.co/400x300?text=KTP+Tidak+Ditemukan'">
+                                <div class="mt-2 d-flex justify-content-between">
+                                    <a href="uploads/<?php echo $row['file_ktp']; ?>" target="_blank" class="btn btn-sm btn-outline-primary py-1 px-3 rounded-pill"><i class="fas fa-expand me-1"></i> Perbesar</a>
+                                    <span class="badge bg-light text-dark border">NIK: <?php echo $row['nik']; ?></span>
+                                </div>
                             </div>
-                        </a>
-                        <a href="uploads/<?php echo $row['file_kk']; ?>" target="_blank" class="list-group-item list-group-item-action d-flex align-items-center p-3">
-                            <i class="fas fa-file-alt fa-2x text-danger me-3"></i>
-                            <div>
-                                <div class="fw-bold">Kartu Keluarga</div>
-                                <small class="text-muted">Klik untuk lihat</small>
+                        </div>
+
+                        <!-- KK -->
+                        <div class="col-12 mt-3">
+                            <label class="small text-muted text-uppercase fw-bold mb-2 d-block">Kartu Keluarga (PDF/Gambar)</label>
+                            <div class="p-4 bg-light rounded-3 text-center border dashed">
+                                <?php if (pathinfo($row['file_kk'], PATHINFO_EXTENSION) === 'pdf'): ?>
+                                    <i class="fas fa-file-pdf fa-3x text-danger mb-2"></i>
+                                    <div class="fw-bold">Dokumen KK (PDF)</div>
+                                    <a href="uploads/<?php echo $row['file_kk']; ?>" target="_blank" class="btn btn-sm btn-danger mt-2 rounded-pill px-3 pdf-viewer">Buka File PDF</a>
+                                <?php else: ?>
+                                    <img src="uploads/<?php echo $row['file_kk']; ?>" class="img-fluid rounded-3 mb-2 img-viewer" style="max-height: 150px;" onerror="this.src='https://placehold.co/400x300?text=KK+Tidak+Ditemukan'">
+                                    <br>
+                                    <a href="uploads/<?php echo $row['file_kk']; ?>" target="_blank" class="btn btn-sm btn-outline-dark rounded-pill px-3 pdf-viewer">Lihat KK</a>
+                                <?php endif; ?>
                             </div>
-                        </a>
-                         <a href="uploads/<?php echo $row['foto_rumah_depan']; ?>" target="_blank" class="list-group-item list-group-item-action d-flex align-items-center p-3">
-                            <i class="fas fa-home fa-2x text-primary me-3"></i>
-                            <div>
-                                <div class="fw-bold">Foto Rumah</div>
-                                <small class="text-muted">Klik untuk lihat</small>
+                        </div>
+
+                        <!-- Rumah -->
+                        <div class="col-12 mt-3">
+                            <label class="small text-muted text-uppercase fw-bold mb-2 d-block">Foto Rumah (Depan)</label>
+                            <div class="position-relative">
+                                <img src="uploads/<?php echo $row['foto_rumah_depan']; ?>" class="img-fluid rounded-3 border shadow-sm w-100 img-viewer" data-caption="Rumah (Depan): <?php echo htmlspecialchars($row['nama_lengkap']); ?>" style="height: 180px; object-fit: cover;" onerror="this.src='https://placehold.co/400x300?text=Foto+Rumah+Kosong'">
+                                <div class="mt-2">
+                                     <a href="uploads/<?php echo $row['foto_rumah_depan']; ?>" target="_blank" class="btn btn-sm btn-outline-primary py-1 px-3 rounded-pill w-100"><i class="fas fa-home me-1"></i> Lihat Foto Penuh</a>
+                                </div>
                             </div>
-                        </a>
+                        </div>
+
+                        <?php if (!empty($row['foto_rumah_dalam'])): ?>
+                        <div class="col-12 mt-3">
+                            <label class="small text-muted text-uppercase fw-bold mb-2 d-block">Foto Rumah (Dalam/Kamar)</label>
+                            <div class="position-relative">
+                                <img src="uploads/<?php echo $row['foto_rumah_dalam']; ?>" class="img-fluid rounded-3 border shadow-sm w-100 img-viewer" data-caption="Rumah (Dalam): <?php echo htmlspecialchars($row['nama_lengkap']); ?>" style="height: 180px; object-fit: cover;" onerror="this.src='https://placehold.co/400x300?text=Foto+Interior+Kosong'">
+                                <div class="mt-2">
+                                     <a href="uploads/<?php echo $row['foto_rumah_dalam']; ?>" target="_blank" class="btn btn-sm btn-outline-secondary py-1 px-3 rounded-pill w-100">Lihat Interior</a>
+                                </div>
+                            </div>
+                        </div>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
@@ -308,14 +384,18 @@ include __DIR__ . '/layout_header.php';
         <p class="text-muted mb-0">Daftar usulan masyarakat yang perlu verifikasi.</p>
     </div>
     <div class="col-auto">
-        <a href="?page=bantuan&action=export" class="btn btn-success rounded-pill shadow-sm px-3 me-2">
+        <a href="?page=bantuan&action=export&kategori=<?php echo $filterKategori; ?>" class="btn btn-success rounded-pill shadow-sm px-3 me-2">
             <i class="fas fa-file-excel me-2"></i> Export XLS
         </a>
-        <a href="?page=bantuan&action=print" target="_blank" class="btn btn-outline-danger rounded-pill shadow-sm px-3">
-            <i class="fas fa-print me-2"></i> Cetak / PDF
-        </a>
+        <div class="btn-group shadow-sm rounded-pill">
+            <a href="?page=bantuan&action=print&kategori=<?php echo $filterKategori; ?>" target="_blank" class="btn btn-outline-danger px-3">
+                <i class="fas fa-print me-2"></i> Cetak Ringkas
+            </a>
+            <a href="?page=bantuan&action=print&photos=1&kategori=<?php echo $filterKategori; ?>" target="_blank" class="btn btn-danger px-3">
+                <i class="fas fa-images me-2"></i> Cetak Lengkap (+Foto)
+            </a>
+        </div>
     </div>
-</div>
 
 <!-- Filter & Search (Reverted to Dropdown) -->
 <div class="card border-0 shadow-sm rounded-4 mb-4">

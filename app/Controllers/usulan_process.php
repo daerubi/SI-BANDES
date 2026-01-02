@@ -10,10 +10,11 @@ if (file_exists(__DIR__ . '/../../vendor/autoload.php')) {
     require_once __DIR__ . '/../../vendor/autoload.php';
 }
 
-$uploadDir = __DIR__ . '/../../storage/uploads/';
+$uploadDir = __DIR__ . '/../../uploads/';
 if (!is_dir($uploadDir)) {
-    mkdir($uploadDir, 0777, true);
+    mkdir($uploadDir, 0755, true);
 }
+@chmod($uploadDir, 0755);
 
 // Compress Image Helper
 function compressImage($source, $destination, $quality)
@@ -62,44 +63,70 @@ function convertImageToPdf($source, $destination)
     }
 }
 
+// Helper to save base64 to file
+function saveBase64Image($base64Data, $destination)
+{
+    if (empty($base64Data))
+        return false;
+    $data = explode(',', $base64Data);
+    if (count($data) < 2)
+        return false;
+    $decoded = base64_decode($data[1]);
+    file_put_contents($destination, $decoded);
+    return true;
+}
+
 try {
     $nik = $_POST['nik'];
-    // Sanitize name for filename: Remove non-alphanumeric, replace spaces with underscores, lowercase
     $cleanName = preg_replace('/[^a-z0-9]/', '', strtolower($_POST['nama_lengkap']));
-
-    // File Naming Format: nik_nama_jenis.ext
-    // Requested: (nik_nama, nik_ktp, nik_ft_dpn, nik_ft_dalam)
-    // We will combine nik_nama + suffix for uniqueness and clarity
-    // Example: 1234567890_budi_ktp.jpg
-
     $prefix = $nik . '_' . $cleanName;
 
-    $fileKtpName = $prefix . '_ktp.jpg';
-    $fileKkName = $prefix . '_kk.pdf';  // Convert to PDF
-    $fileDpnName = $prefix . '_ft_dpn.jpg';
-    $fileDlmName = $prefix . '_ft_dalam.jpg';
+    // Subdirectories
+    $dirKtp = 'ktp/';
+    $dirKk = 'kk/';
+    $dirRumah = 'foto_rumah/';
 
-    // Process Uploads
-    // 1. KTP (Compress)
-    if (isset($_FILES['file_ktp']) && $_FILES['file_ktp']['error'] == 0)
-        compressImage($_FILES['file_ktp']['tmp_name'], $uploadDir . $fileKtpName, 60);
+    $fileKtpName = $dirKtp . $prefix . '_ktp.jpg';
+    $fileKkName = $dirKk . $prefix . '_kk.pdf';
+    $fileDpnName = $dirRumah . $prefix . '_ft_dpn.jpg';
+    $fileDlmName = $dirRumah . $prefix . '_ft_dalam.jpg';
 
-    // 2. KK (Convert to PDF)
-    if (isset($_FILES['file_kk']) && $_FILES['file_kk']['error'] == 0) {
-        // First compress to temp, then convert
-        $tempKk = $uploadDir . 'temp_' . $prefix . '.jpg';
-        compressImage($_FILES['file_kk']['tmp_name'], $tempKk, 60);
-        convertImageToPdf($tempKk, $uploadDir . $fileKkName);
-        @unlink($tempKk);  // Remove temp file
+    // Ensure Dirs exist
+    foreach ([$dirKtp, $dirKk, $dirRumah] as $sub) {
+        if (!is_dir($uploadDir . $sub))
+            mkdir($uploadDir . $sub, 0755, true);
     }
 
-    // 3. Foto Rumah Depan (Compress)
-    if (isset($_FILES['foto_depan']) && $_FILES['foto_depan']['error'] == 0)
-        compressImage($_FILES['foto_depan']['tmp_name'], $uploadDir . $fileDpnName, 60);
+    // 1. KTP (Base64 from Cropper)
+    if (!empty($_POST['file_ktp_base64'])) {
+        saveBase64Image($_POST['file_ktp_base64'], $uploadDir . $fileKtpName);
+    }
 
-    // 4. Foto Rumah Dalam (Compress)
-    if (isset($_FILES['foto_dalam']) && $_FILES['foto_dalam']['error'] == 0)
-        compressImage($_FILES['foto_dalam']['tmp_name'], $uploadDir . $fileDlmName, 60);
+    // 2. KK (Check if PDF or Image)
+    if (isset($_FILES['file_kk']) && $_FILES['file_kk']['error'] == 0) {
+        $ext = strtolower(pathinfo($_FILES['file_kk']['name'], PATHINFO_EXTENSION));
+        if ($ext === 'pdf') {
+            copy($_FILES['file_kk']['tmp_name'], $uploadDir . $fileKkName);
+        } else {
+            // First compress to temp, then convert
+            $tempKk = $uploadDir . $dirKk . 'temp_' . $prefix . '.jpg';
+            compressImage($_FILES['file_kk']['tmp_name'], $tempKk, 60);
+            convertImageToPdf($tempKk, $uploadDir . $fileKkName);
+            @unlink($tempKk);
+        }
+    }
+
+    // 3. Foto Rumah Depan (Base64)
+    if (!empty($_POST['foto_depan_base64'])) {
+        saveBase64Image($_POST['foto_depan_base64'], $uploadDir . $fileDpnName);
+    }
+
+    // 4. Foto Rumah Dalam (Base64 - Opsional)
+    if (!empty($_POST['foto_dalam_base64'])) {
+        saveBase64Image($_POST['foto_dalam_base64'], $uploadDir . $fileDlmName);
+    } else {
+        $fileDlmName = null;
+    }
 
     // Generate Code
     $kodeUsulan = 'BANSOS-' . date('ymd') . '-' . rand(100, 999);

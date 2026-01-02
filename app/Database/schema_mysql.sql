@@ -488,6 +488,33 @@ CREATE TABLE `cek_bansos_logs` (
   INDEX idx_nik (`nik`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 -- ============================================
+-- KONTAK & SARAN
+-- ============================================
+CREATE TABLE `kontak_saran` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nama` varchar(255) NOT NULL,
+  `email` varchar(255) DEFAULT NULL,
+  `nomor_hp` varchar(20) DEFAULT NULL,
+  `jenis` enum(
+    'saran',
+    'kritik',
+    'pertanyaan',
+    'pengaduan',
+    'lainnya'
+  ) DEFAULT 'saran',
+  `subjek` varchar(255) NOT NULL,
+  `pesan` text NOT NULL,
+  `status` enum('baru', 'dibaca', 'diproses', 'selesai') DEFAULT 'baru',
+  `balasan` text DEFAULT NULL,
+  `dibalas_oleh` int(11) DEFAULT NULL,
+  `dibalas_pada` datetime DEFAULT NULL,
+  `ip_address` varchar(45) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  FOREIGN KEY (`dibalas_oleh`) REFERENCES `users`(`id`) ON DELETE
+  SET NULL
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+-- ============================================
 -- DEFAULT DATA
 -- ============================================
 -- Insert default desa info

@@ -14,8 +14,12 @@ $deviceClass = $isMobile ? 'mobile-device' : 'desktop-device';
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title><?php echo ucfirst($page ?? 'Dashboard'); ?> - CMS Bansos Desa</title>
     <link rel="icon" type="image/png" href="assets/img/favicon.png">
+    <link rel="manifest" href="manifest.json">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <style>
         :root {
             --sidebar-width: 260px;
@@ -54,13 +58,28 @@ $deviceClass = $isMobile ? 'mobile-device' : 'desktop-device';
             position: fixed;
             top: 0;
             left: 0;
-            background: rgba(44, 62, 80, 0.95); /* Slightly transparent specific sidebar bg */
+            background: rgba(44, 62, 80, 0.98); /* Slightly darker for better contrast */
             backdrop-filter: blur(10px);
             color: white;
             z-index: 1000;
             padding-top: 20px;
-            transition: all 0.3s ease;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             box-shadow: 4px 0 15px rgba(0,0,0,0.1);
+            overflow-y: auto; /* Enable vertical scrolling */
+            scrollbar-width: thin;
+            scrollbar-color: var(--primary-color) rgba(255,255,255,0.1);
+        }
+
+        /* Custom Scrollbar for Sidebar */
+        .sidebar::-webkit-scrollbar {
+            width: 5px;
+        }
+        .sidebar::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.05);
+        }
+        .sidebar::-webkit-scrollbar-thumb {
+            background: var(--primary-color);
+            border-radius: 10px;
         }
 
         .sidebar-brand {
@@ -124,12 +143,12 @@ $deviceClass = $isMobile ? 'mobile-device' : 'desktop-device';
         /* Mobile Responsive */
         @media (max-width: 991.98px) {
             .sidebar {
-                margin-left: calc(var(--sidebar-width) * -1);
+                transform: translateX(calc(var(--sidebar-width) * -1));
             }
             
             .sidebar.show {
-                margin-left: 0;
-                box-shadow: 5px 0 15px rgba(0,0,0,0.3);
+                transform: translateX(0);
+                box-shadow: 5px 0 25px rgba(0,0,0,0.4);
             }
 
             .main-content {
@@ -183,7 +202,7 @@ $deviceClass = $isMobile ? 'mobile-device' : 'desktop-device';
             </a>
             
             <div class="px-3 mt-4 mb-2 text-white-50 small text-uppercase ls-1 fw-bold opacity-50" style="font-size: 0.65rem;">Layanan & Data</div>
-            <?php if (in_array($_SESSION['user']['role'], ['super_admin', 'admin', 'operator'])): ?>
+            <?php if (in_array($userRole, ['super_admin', 'admin', 'operator'])): ?>
             <a href="?page=penduduk" class="nav-item <?php echo ($page == 'penduduk') ? 'active' : ''; ?>">
                 <i class="fas fa-users-viewfinder"></i> Data Penduduk
             </a>
@@ -195,7 +214,7 @@ $deviceClass = $isMobile ? 'mobile-device' : 'desktop-device';
             </a>
             <?php endif; ?>
 
-            <?php if ($_SESSION['user']['role'] === 'user'): ?>
+            <?php if ($userRole === 'user'): ?>
             <a href="?page=usulan" class="nav-item <?php echo ($page == 'usulan') ? 'active' : ''; ?>">
                 <i class="fas fa-paper-plane"></i> Ajukan Usulan
             </a>
@@ -210,13 +229,16 @@ $deviceClass = $isMobile ? 'mobile-device' : 'desktop-device';
                 <i class="fas fa-bullhorn"></i> Kabar Desa
             </a>
             <a href="?page=galeri" class="nav-item <?php echo ($page == 'galeri') ? 'active' : ''; ?>">
-                <i class="fas fa-photo-video"></i> Dokumentasi
+                <i class="fas fa-photo-video"></i> Galeri Kegiatan
+            </a>
+            <a href="?page=dokumentasi" class="nav-item <?php echo ($page == 'dokumentasi') ? 'active' : ''; ?>">
+                <i class="fas fa-book"></i> Panduan Layanan
             </a>
             <a href="?page=kontak" class="nav-item <?php echo ($page == 'kontak') ? 'active' : ''; ?>">
                 <i class="fas fa-headset"></i> Layanan Aduan
             </a>
 
-            <?php if (in_array($_SESSION['user']['role'], ['super_admin', 'admin', 'operator'])): ?>
+            <?php if (in_array($userRole, ['super_admin', 'admin', 'operator'])): ?>
             <div class="px-3 mt-4 mb-2 text-white-50 small text-uppercase ls-1 fw-bold opacity-50" style="font-size: 0.65rem;">Panel Administrasi</div>
             <a href="?page=laporan" class="nav-item <?php echo ($page == 'laporan') ? 'active' : ''; ?>">
                 <i class="fas fa-chart-pie"></i> Statistik & Laporan
@@ -233,7 +255,7 @@ $deviceClass = $isMobile ? 'mobile-device' : 'desktop-device';
             <a href="?page=settings" class="nav-item <?php echo ($page == 'settings') ? 'active' : ''; ?>">
                 <i class="fas fa-sliders-h"></i> Konfigurasi
             </a>
-            <?php if ($_SESSION['user']['role'] === 'super_admin'): ?>
+            <?php if ($userRole === 'super_admin'): ?>
             <a href="?page=system_update" class="nav-item <?php echo ($page == 'system_update') ? 'active' : ''; ?>">
                 <i class="fas fa-microchip"></i> Sistem Inti
             </a>
@@ -260,6 +282,7 @@ $deviceClass = $isMobile ? 'mobile-device' : 'desktop-device';
             </div>
             
             <div class="d-flex align-items-center">
+                <?php if ($isLoggedIn): ?>
                 <div class="dropdown">
                     <button class="btn btn-light dropdown-toggle d-flex align-items-center border-0 bg-transparent" type="button" data-bs-toggle="dropdown">
                         <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-2" style="width: 35px; height: 35px;">
@@ -268,12 +291,15 @@ $deviceClass = $isMobile ? 'mobile-device' : 'desktop-device';
                         <span class="d-none d-md-block"><?php echo htmlspecialchars($_SESSION['user']['nama_lengkap'] ?? 'User'); ?></span>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end shadow border-0">
-                        <li><h6 class="dropdown-header">Login sebagai <?php echo ucfirst($_SESSION['user']['role']); ?></h6></li>
+                        <li><h6 class="dropdown-header">Login sebagai <?php echo ucfirst($userRole); ?></h6></li>
                         <li><a class="dropdown-item" href="?page=profile"><i class="fas fa-user me-2"></i> Profil Saya</a></li>
                         <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item text-danger" href="?page=logout"><i class="fas fa-sign-out-alt me-2"></i> Logout</a></li>
                     </ul>
                 </div>
+                <?php else: ?>
+                <a href="?page=login" class="btn btn-primary rounded-pill px-4">Login</a>
+                <?php endif; ?>
             </div>
         </div>
 

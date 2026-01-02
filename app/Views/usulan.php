@@ -3,6 +3,82 @@
 $msg = '';
 if (isset($_GET['success']))
     $msg = 'Usulan berhasil dikirim!';
+
+// Handle History View
+if (isset($_GET['action']) && $_GET['action'] === 'history') {
+    $userId = $_SESSION['user']['id'];
+    $stmt = $pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'usulan_bantuan WHERE user_id = ? ORDER BY tanggal_usulan DESC');
+    $stmt->execute([$userId]);
+    $history = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    include __DIR__ . '/layout_header.php';
+    ?>
+    <div class="row mb-4">
+        <div class="col-12">
+            <a href="?page=dashboard" class="btn btn-outline-secondary rounded-pill px-4 mb-3"><i class="fas fa-arrow-left me-2"></i> Kembali ke Dashboard</a>
+            <h3 class="fw-bold"><i class="fas fa-history me-2 text-primary"></i> Riwayat Usulan Saya</h3>
+        </div>
+    </div>
+
+    <?php if (empty($history)): ?>
+        <div class="card border-0 shadow-sm rounded-4 text-center py-5">
+            <div class="card-body">
+                <i class="fas fa-inbox fa-4x text-light mb-3"></i>
+                <h5>Belum ada usulan yang dikirim</h5>
+                <a href="?page=usulan" class="btn btn-primary mt-2 rounded-pill px-4">Ajukan Sekarang</a>
+            </div>
+        </div>
+    <?php else: ?>
+        <div class="row g-4">
+            <?php
+            foreach ($history as $row):
+                $statusColor = $row['status'] == 'disetujui' ? 'success' : ($row['status'] == 'ditolak' ? 'danger' : 'warning');
+                ?>
+            <div class="col-md-6 col-lg-4">
+                <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden hover-card transition-all">
+                    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                        <span class="badge bg-<?php echo $statusColor; ?> rounded-pill"><?php echo strtoupper($row['status']); ?></span>
+                        <small class="text-muted"><?php echo date('d/m/Y', strtotime($row['tanggal_usulan'])); ?></small>
+                    </div>
+                    <div class="card-body">
+                        <h5 class="fw-bold text-dark mb-1">#<?php echo $row['kode_usulan']; ?></h5>
+                        <div class="mb-3"><span class="badge bg-soft-info text-info border border-info rounded-pill px-2"><?php echo ucfirst(str_replace('_', ' ', $row['kategori_bantuan'])); ?></span></div>
+                        
+                        <!-- Visual Viewer -->
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="x-small text-muted text-uppercase d-block mb-1">KTP</label>
+                                <img src="uploads/<?php echo $row['file_ktp']; ?>" class="img-fluid rounded border shadow-sm img-viewer" data-caption="KTP" style="height: 60px; width: 100%; object-fit: cover;" onerror="this.src='https://placehold.co/100x60?text=No+Img'">
+                            </div>
+                            <div class="col-6">
+                                <label class="x-small text-muted text-uppercase d-block mb-1">Rumah</label>
+                                <img src="uploads/<?php echo $row['foto_rumah_depan']; ?>" class="img-fluid rounded border shadow-sm img-viewer" data-caption="Foto Rumah" style="height: 60px; width: 100%; object-fit: cover;" onerror="this.src='https://placehold.co/100x60?text=No+Img'">
+                            </div>
+                        </div>
+
+                        <p class="text-muted small mb-0 ls-tight" style="height: 40px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;">
+                            <?php echo htmlspecialchars($row['deskripsi_kebutuhan']); ?>
+                        </p>
+                    </div>
+                    <?php if (!empty($row['catatan_admin'])): ?>
+                    <div class="card-footer bg-light border-top-0 p-3">
+                        <small class="d-block text-uppercase fw-bold text-dark x-small mb-1">Catatan Admin:</small>
+                        <div class="small text-danger fst-italic"><?php echo htmlspecialchars($row['catatan_admin']); ?></div>
+                    </div>
+                    <?php endif; ?>
+                    <div class="card-footer bg-white border-top-0 p-3 pt-0">
+                         <a href="?page=bantuan&action=detail&id=<?php echo $row['id']; ?>" class="btn btn-sm btn-outline-primary w-100 rounded-pill">Lihat Detail Lengkap</a>
+                    </div>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+
+    <?php
+    include __DIR__ . '/layout_footer.php';
+    exit;
+}
 ?>
 <?php include __DIR__ . '/layout_header.php'; ?>
 
@@ -23,7 +99,7 @@ if (isset($_GET['success']))
                     </div>
                 <?php endif; ?>
 
-                <form action="?page=usulan" method="POST" enctype="multipart/form-data">
+                <form id="usulanForm" action="?page=usulan" method="POST" enctype="multipart/form-data">
                     <h5 class="mb-3 text-secondary border-bottom pb-2">1. Data Diri Pengusul</h5>
                     <div class="row g-3">
                         <div class="col-md-6">
@@ -59,18 +135,35 @@ if (isset($_GET['success']))
                         <div class="col-md-12">
                             <label class="form-label">Kategori Usulan</label>
                             <select name="kategori" class="form-select rounded-3" required>
-                                <option value="ekonomi">Bantuan Ekonomi / Sembako</option>
-                                <option value="kesehatan">Bantuan Kesehatan</option>
-                                <option value="disabilitas">Disabilitas</option>
-                                <option value="lansia">Lansia</option>
-                                <option value="rentan">Rentan (Kurang Mampu)</option>
-                                <option value="stunting">Stunting (Balita)</option>
-                                <option value="rumah_ibadah">Renovasi Rumah Ibadah</option>
-                                <option value="guru_ngaji">Insentif Guru Ngaji</option>
-                                <option value="fisik_umum">Fisik Umum (Jalan/Jembatan)</option>
-                                <option value="bencana_alam">Korban Bencana Alam</option>
-                                <option value="pendidikan">Beasiswa Pendidikan</option>
-                                <option value="lainnya">Lainnya</option>
+                                <?php
+                                $stmtCfg = $pdo->query('SELECT config_value FROM ' . DB_PREFIX . 'system_config WHERE config_key = "usulan_categories"');
+                                $enabledCatsJson = $stmtCfg->fetchColumn();
+                                $enabledCats = json_decode($enabledCatsJson ?: '[]', true);
+                                if (empty($enabledCats)) {
+                                    $enabledCats = ['ekonomi', 'kesehatan', 'disabilitas', 'lansia', 'rentan', 'stunting', 'rumah_ibadah', 'guru_ngaji', 'fisik_umum', 'bencana_alam', 'pendidikan', 'lainnya'];
+                                }
+
+                                $allCats = [
+                                    'ekonomi' => 'Bantuan Ekonomi / Sembako',
+                                    'kesehatan' => 'Bantuan Kesehatan',
+                                    'disabilitas' => 'Disabilitas',
+                                    'lansia' => 'Lansia',
+                                    'rentan' => 'Rentan (Kurang Mampu)',
+                                    'stunting' => 'Stunting (Balita)',
+                                    'rumah_ibadah' => 'Renovasi Rumah Ibadah',
+                                    'guru_ngaji' => 'Insentif Guru Ngaji',
+                                    'fisik_umum' => 'Fisik Umum (Jalan/Jembatan)',
+                                    'bencana_alam' => 'Korban Bencana Alam',
+                                    'pendidikan' => 'Beasiswa Pendidikan',
+                                    'lainnya' => 'Lainnya'
+                                ];
+
+                                foreach ($allCats as $key => $label) {
+                                    if (in_array($key, $enabledCats)) {
+                                        echo "<option value=\"$key\">$label</option>";
+                                    }
+                                }
+                                ?>
                             </select>
                         </div>
                         <div class="col-md-12">
@@ -101,28 +194,51 @@ if (isset($_GET['success']))
                     </div>
 
                     <h5 class="mb-3 mt-5 text-secondary border-bottom pb-2">4. Upload Dokumen</h5>
-                    <div class="alert alert-info py-2">
-                        <small><i class="fas fa-info-circle"></i> File foto akan otomatis dikompresi agar ukuran
-                            kecil.</small>
+                    <div class="alert alert-info py-2 d-flex align-items-center">
+                        <i class="fas fa-mobile-alt me-3 fa-2x text-primary"></i>
+                        <small>Fitur Android Aktif: Foto akan <b>dikompres</b>, <b>Geotagging</b> (GPS) otomatis, dan <b>OCR Scanner</b> untuk membaca NIK KTP.</small>
                     </div>
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label">Foto KTP (Wajib)</label>
-                            <input type="file" name="file_ktp" class="form-control rounded-3" accept="image/*" required>
+                            <input type="file" id="inputKTP" class="form-control rounded-3" accept="image/*" required>
+                            <input type="hidden" name="file_ktp_base64" id="base64KTP">
+                            
+                            <!-- OCR Progress -->
+                            <div id="ocrStatus" class="mt-2 d-none">
+                                <div class="progress" style="height: 10px;">
+                                    <div id="ocrBar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" role="progressbar" style="width: 0%"></div>
+                                </div>
+                                <small id="ocrText" class="text-muted" style="font-size: 10px;">Menscan KTP (OCR)...</small>
+                            </div>
+
+                            <div class="preview-container mt-2 d-none">
+                                <img src="" id="prevKTP" class="img-thumbnail shadow-sm" style="max-height: 120px;">
+                                <div id="ocrResult" class="mt-1 small fw-bold text-success d-none">
+                                    <i class="fas fa-check-circle"></i> NIK Terdeteksi: <span id="detectedNIK"></span>
+                                </div>
+                            </div>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Foto Kartu Keluarga (Wajib)</label>
-                            <input type="file" name="file_kk" class="form-control rounded-3" accept="image/*" required>
-                            <div class="form-text">Akan dikonversi ke PDF otomatis oleh sistem.</div>
+                            <input type="file" name="file_kk" class="form-control rounded-3" accept="image/*,application/pdf" required>
+                            <div class="form-text">Bisa berupa Gambar atau PDF.</div>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Foto Rumah Tampak Depan</label>
-                            <input type="file" name="foto_depan" class="form-control rounded-3" accept="image/*"
-                                required>
+                            <input type="file" id="inputDepan" class="form-control rounded-3" accept="image/*" required>
+                            <input type="hidden" name="foto_depan_base64" id="base64Depan">
+                            <div class="preview-container mt-2 d-none">
+                                <img src="" id="prevDepan" class="img-thumbnail" style="max-height: 120px;">
+                            </div>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Foto Rumah Tampak Dalam</label>
-                            <input type="file" name="foto_dalam" class="form-control rounded-3" accept="image/*">
+                            <input type="file" id="inputDalam" class="form-control rounded-3" accept="image/*">
+                            <input type="hidden" name="foto_dalam_base64" id="base64Dalam">
+                            <div class="preview-container mt-2 d-none">
+                                <img src="" id="prevDalam" class="img-thumbnail" style="max-height: 120px;">
+                            </div>
                         </div>
                     </div>
 
@@ -134,6 +250,33 @@ if (isset($_GET['success']))
 
                 </form>
 
+                <!-- Photo Editor Modal -->
+                <div class="modal fade" id="editorModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+                    <div class="modal-dialog modal-lg">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title"><i class="fas fa-crop-alt me-2"></i> Sesuaikan Foto</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body p-0">
+                                <div class="img-container" style="max-height: 500px; overflow: hidden; background: #eee;">
+                                    <img id="editorImage" src="" style="width: 100%;">
+                                </div>
+                            </div>
+                            <div class="modal-footer justify-content-between">
+                                <div class="btn-group">
+                                    <button type="button" class="btn btn-outline-secondary" onclick="cropper.rotate(-90)" title="Putar Kiri"><i class="fas fa-undo"></i></button>
+                                    <button type="button" class="btn btn-outline-secondary" onclick="cropper.rotate(90)" title="Putar Kanan"><i class="fas fa-redo"></i></button>
+                                </div>
+                                <div>
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                                    <button type="button" class="btn btn-primary px-4" id="saveCrop">Gunakan Foto Ini</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <?php
                 // Fetch Village Center for default view
                 $stmtDesa = $pdo->query('SELECT latitude, longitude FROM ' . DB_PREFIX . 'desa_info LIMIT 1');
@@ -143,7 +286,105 @@ if (isset($_GET['success']))
                 ?>
 
                 <script>
+                    let cropper;
+                    let currentInputId, currentPreviewId, currentHiddenId;
+                    const editorModal = new bootstrap.Modal(document.getElementById('editorModal'));
+                    const editorImage = document.getElementById('editorImage');
+
+                    function initCropper(inputId, previewId, hiddenId) {
+                        const input = document.getElementById(inputId);
+                        input.addEventListener('change', function(e) {
+                            if (e.target.files && e.target.files[0]) {
+                                currentInputId = inputId;
+                                currentPreviewId = previewId;
+                                currentHiddenId = hiddenId;
+
+                                const reader = new FileReader();
+                                reader.onload = function(event) {
+                                    editorImage.src = event.target.result;
+                                    editorModal.show();
+                                };
+                                reader.readAsDataURL(e.target.files[0]);
+                            }
+                        });
+                    }
+
+                    document.getElementById('editorModal').addEventListener('shown.bs.modal', function() {
+                        cropper = new Cropper(editorImage, {
+                            viewMode: 2,
+                            dragMode: 'move',
+                            autoCropArea: 1,
+                            restore: false,
+                            guides: true,
+                            center: true,
+                            highlight: false,
+                            cropBoxMovable: true,
+                            cropBoxResizable: true,
+                            toggleDragModeOnDblclick: false,
+                        });
+                    });
+
+                    document.getElementById('editorModal').addEventListener('hidden.bs.modal', function() {
+                        cropper.destroy();
+                        document.getElementById(currentInputId).value = ""; // Clear file input
+                    });
+
+                    document.getElementById('saveCrop').addEventListener('click', async function() {
+                        const canvas = cropper.getCroppedCanvas({
+                            maxWidth: 1600,
+                            maxHeight: 1600,
+                        });
+
+                        const base64 = canvas.toDataURL('image/jpeg', 0.7);
+                        document.getElementById(currentHiddenId).value = base64;
+                        const preview = document.getElementById(currentPreviewId);
+                        preview.src = base64;
+                        preview.parentElement.classList.remove('d-none');
+                        
+                        editorModal.hide();
+
+                        // TRIGGER: Geotagging
+                        MobileBridge.autoFillGPS('lat', 'lng');
+
+                        // TRIGGER: OCR if KTP
+                        if (currentInputId === 'inputKTP') {
+                            const ocrStatus = document.getElementById('ocrStatus');
+                            const ocrBar = document.getElementById('ocrBar');
+                            const ocrText = document.getElementById('ocrText');
+                            const ocrResult = document.getElementById('ocrResult');
+                            const detectedNIK = document.getElementById('detectedNIK');
+                            const inputNik = document.getElementsByName('nik')[0];
+
+                            ocrStatus.classList.remove('d-none');
+                            ocrResult.classList.add('d-none');
+
+                            const result = await MobileBridge.scanKTP(base64, (progress) => {
+                                if (progress.status === 'recognizing text') {
+                                    const p = Math.round(progress.progress * 100);
+                                    ocrBar.style.width = p + '%';
+                                    ocrText.innerText = `Menscan NIK (${p}%)...`;
+                                }
+                            });
+
+                            ocrStatus.classList.add('d-none');
+                            if (result && result.nik) {
+                                ocrResult.classList.remove('d-none');
+                                detectedNIK.innerText = result.nik;
+                                if (!inputNik.value) inputNik.value = result.nik; // Auto-fill if empty
+                                
+                                // Show toast / feedback
+                                console.log("OCR Result:", result);
+                            }
+                        }
+                    });
+
+                    // Initialize for all image inputs
+                    initCropper('inputKTP', 'prevKTP', 'base64KTP');
+                    initCropper('inputDepan', 'prevDepan', 'base64Depan');
+                    initCropper('inputDalam', 'prevDalam', 'base64Dalam');
+
                     document.addEventListener('DOMContentLoaded', function() {
+                        // Keep the existing map logic
                         var map = L.map('map-picker').setView([<?php echo $defLat; ?>, <?php echo $defLng; ?>], 15);
                         
                         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -170,6 +411,21 @@ if (isset($_GET['success']))
                             document.getElementById('lng').value = lng.toFixed(7);
                         }
                     });
+
+                    // Validation on submit
+                    document.getElementById('usulanForm').onsubmit = function(e) {
+                        const ktp = document.getElementById('base64KTP').value;
+                        const depan = document.getElementById('base64Depan').value;
+                        
+                        if (!ktp) {
+                            alert('Silakan pilih dan sesuaikan Foto KTP terlebih dahulu.');
+                            return false;
+                        }
+                        if (!depan) {
+                            alert('Silakan pilih dan sesuaikan Foto Rumah (Depan) terlebih dahulu.');
+                            return false;
+                        }
+                    };
                 </script>
             </div>
         </div>

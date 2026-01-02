@@ -32,7 +32,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             'enable_pendataan' => isset($_POST['enable_pendataan']) ? '1' : '0',
             'pendataan_start' => $_POST['pendataan_start'] ?? '',
             'pendataan_end' => $_POST['pendataan_end'] ?? '',
-            'usulan_custom_fields' => $_POST['usulan_custom_fields'] ?? ''  // JSON format string
+            'usulan_custom_fields' => $_POST['usulan_custom_fields'] ?? '',  // JSON format string
+            'usulan_categories' => json_encode($_POST['usulan_categories'] ?? [])
         ];
 
         foreach ($modules as $key => $val) {
@@ -41,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         }
         $message = 'Pengaturan Modul & Waktu berhasil disimpan.';
     } catch (Exception $e) {
-        $error = 'Gagal menyimpan modul: ' . $e->getMessage();
+        $error = 'Gagal menyimpan modul: ' . $error = $e->getMessage();
     }
 }
 
@@ -375,6 +376,26 @@ include __DIR__ . '/layout_header.php';
         if ($tab === 'modules'):
             $stmt = $pdo->query('SELECT config_key, config_value FROM ' . DB_PREFIX . 'system_config');
             $currentConfigs = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+            $enabledCategories = json_decode($currentConfigs['usulan_categories'] ?? '[]', true);
+            if (empty($enabledCategories)) {
+                // Default all enabled if not set
+                $enabledCategories = ['ekonomi', 'kesehatan', 'disabilitas', 'lansia', 'rentan', 'stunting', 'rumah_ibadah', 'guru_ngaji', 'fisik_umum', 'bencana_alam', 'pendidikan', 'lainnya'];
+            }
+
+            $availableCategories = [
+                'ekonomi' => 'Bantuan Ekonomi / Sembako',
+                'kesehatan' => 'Bantuan Kesehatan',
+                'disabilitas' => 'Disabilitas',
+                'lansia' => 'Lansia',
+                'rentan' => 'Rentan (Kurang Mampu)',
+                'stunting' => 'Stunting (Balita)',
+                'rumah_ibadah' => 'Renovasi Rumah Ibadah',
+                'guru_ngaji' => 'Insentif Guru Ngaji',
+                'fisik_umum' => 'Fisik Umum (Jalan/Jembatan)',
+                'bencana_alam' => 'Korban Bencana Alam',
+                'pendidikan' => 'Beasiswa Pendidikan',
+                'lainnya' => 'Lainnya'
+            ];
             ?>
             <div class="card border-0 shadow-sm rounded-4">
                 <div class="card-header bg-white border-0 py-3">
@@ -397,6 +418,26 @@ include __DIR__ . '/layout_header.php';
                                     <?php echo ($currentConfigs['enable_pendataan'] ?? '1') == '1' ? 'checked' : ''; ?>>
                                 <label class="form-check-label" for="enable_pendataan">Aktifkan Menu "Pendataan Penduduk"</label>
                                 <div class="form-text small">Jika dinonaktifkan, operator tidak bisa menambah data penduduk.</div>
+                            </div>
+                        </div>
+
+                        <hr>
+
+                        <div class="mb-4">
+                            <h6 class="fw-bold text-primary mb-3">Kategori Usulan Tersedia</h6>
+                            <p class="text-muted small">Pilih kategori usulan yang dapat dilihat dan dipilih oleh masyarakat.</p>
+                            <div class="row g-2">
+                                <?php foreach ($availableCategories as $key => $label): ?>
+                                    <div class="col-md-6 col-lg-4">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" name="usulan_categories[]" value="<?php echo $key; ?>" id="cat_<?php echo $key; ?>" 
+                                                <?php echo in_array($key, $enabledCategories) ? 'checked' : ''; ?>>
+                                            <label class="form-check-label" for="cat_<?php echo $key; ?>">
+                                                <?php echo $label; ?>
+                                            </label>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
                             </div>
                         </div>
 
@@ -630,9 +671,11 @@ include __DIR__ . '/layout_header.php';
             if (is_dir($backupDir)) {
                 $files = scandir($backupDir);
                 foreach ($files as $file) {
-                    if (pathinfo($file, PATHINFO_EXTENSION) === 'sql') {
+                    $ext = pathinfo($file, PATHINFO_EXTENSION);
+                    if ($ext === 'sql' || $ext === 'zip') {
                         $backups[] = [
                             'name' => $file,
+                            'ext' => $ext,
                             'size' => round(filesize($backupDir . $file) / 1024, 2) . ' KB',
                             'date' => date('d M Y H:i', filemtime($backupDir . $file))
                         ];
@@ -649,15 +692,21 @@ include __DIR__ . '/layout_header.php';
                 <div class="col-md-12 mb-4">
                     <div class="card border-0 shadow-sm rounded-4">
                         <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
-                            <h5 class="mb-0">Backup & Restore Database</h5>
-                            <a href="app/Controllers/backup.php?action=create" class="btn btn-primary"><i class="fas fa-save me-2"></i> Buat Backup Database Baru</a>
+                            <h5 class="mb-0">Backup & Restore Sistem</h5>
+                            <div class="d-flex gap-2">
+                                <a href="app/Controllers/fix_uploads.php" class="btn btn-outline-danger btn-sm" onclick="return confirm('Jalankan perbaikan struktur folder upload?')"><i class="fas fa-tools me-2"></i> Fix Upload Folders</a>
+                                <a href="app/Controllers/backup.php?action=create" class="btn btn-outline-primary btn-sm"><i class="fas fa-database me-2"></i> Backup DB (.sql)</a>
+                                <a href="app/Controllers/backup.php?action=full" class="btn btn-primary btn-sm"><i class="fas fa-file-archive me-2"></i> Full Backup (.zip)</a>
+                            </div>
                         </div>
                         <div class="card-body">
                             <?php if (isset($_GET['msg'])): ?>
                                 <div class="alert alert-success">
                                     <?php
                                     if ($_GET['msg'] == 'created')
-                                        echo 'Backup berhasil dibuat!';
+                                        echo 'Backup database berhasil dibuat!';
+                                    if ($_GET['msg'] == 'full_created')
+                                        echo 'Full Backup (Folder & Database) berhasil dibuat dalam format ZIP!';
                                     if ($_GET['msg'] == 'deleted')
                                         echo 'Backup berhasil dihapus!';
                                     if ($_GET['msg'] == 'restored')
@@ -685,7 +734,14 @@ include __DIR__ . '/layout_header.php';
                                     <?php else: ?>
                                         <?php foreach ($backups as $b): ?>
                                             <tr>
-                                                <td class="fw-bold"><i class="fas fa-file-code me-2 text-secondary"></i> <?php echo $b['name']; ?></td>
+                                                <td class="fw-bold">
+                                                    <?php if ($b['ext'] === 'zip'): ?>
+                                                        <i class="fas fa-file-archive me-2 text-warning"></i> 
+                                                    <?php else: ?>
+                                                        <i class="fas fa-file-code me-2 text-primary"></i> 
+                                                    <?php endif; ?>
+                                                    <?php echo $b['name']; ?>
+                                                </td>
                                                 <td><?php echo $b['size']; ?></td>
                                                 <td><?php echo $b['date']; ?></td>
                                                 <td class="text-end">

@@ -32,7 +32,12 @@ CREATE TABLE IF NOT EXISTS `galeri` (
     `judul` varchar(255) NOT NULL,
     `deskripsi` text DEFAULT NULL,
     `foto` varchar(255) NOT NULL,
-    `kategori` enum('kegiatan', 'infrastruktur', 'bantuan', 'lainnya') DEFAULT 'kegiatan',
+    `kategori` enum(
+        'kegiatan',
+        'infrastruktur',
+        'bantuan',
+        'lainnya'
+    ) DEFAULT 'kegiatan',
     `tanggal_foto` date DEFAULT NULL,
     `lokasi` varchar(255) DEFAULT NULL,
     `uploaded_by` int(11) DEFAULT NULL,
@@ -60,6 +65,9 @@ CREATE TABLE IF NOT EXISTS `kontak_saran` (
     `pesan` text NOT NULL,
     `status` enum('baru', 'dibaca', 'diproses', 'selesai') DEFAULT 'baru',
     `balasan` text DEFAULT NULL,
+    `dibalas_oleh` int(11) DEFAULT NULL,
+    `dibalas_pada` datetime DEFAULT NULL,
+    `ip_address` varchar(45) DEFAULT NULL,
     `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
     PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;

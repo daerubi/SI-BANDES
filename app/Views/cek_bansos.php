@@ -95,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <i class="fas fa-arrow-left me-2"></i> Kembali
                 </a>
                 <a href="?page=login" class="btn btn-light btn-sm rounded-pill px-3 text-primary">
-                    <i class="fas fa-sign-in-alt me-2"></i> Login Admin
+                    <i class="fas fa-sign-in-alt me-2"></i> Login
                 </a>
             </div>
         </div>

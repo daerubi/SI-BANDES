@@ -12,8 +12,79 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
+<!-- Image Viewer Modal (Z-Index Fixed) -->
+<div class="modal fade" id="imageViewerModal" tabindex="-1" aria-hidden="true" style="z-index: 10000;">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content bg-transparent border-0 shadow-none">
+            <div class="modal-header border-0 p-0 mb-2">
+                <h5 class="modal-title text-white flex-grow-1 ms-2" id="viewerCaption"></h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0 text-center">
+                <div id="viewerLoader" class="text-white mb-3 d-none">
+                    <div class="spinner-border" role="status"></div>
+                </div>
+                <div id="pdfViewer" class="d-none" style="height: 80vh;">
+                    <iframe src="" width="100%" height="100%" frameborder="0" style="border-radius: 8px; background: #fff;"></iframe>
+                </div>
+                <img src="" id="viewerImage" class="img-fluid rounded border border-white border-2 shadow-lg d-none" style="max-height: 85vh; object-fit: contain; background: #000;">
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Mobile Bridge (Capacitor/Native Features) -->
 <script src="assets/js/mobile.bundle.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const imageViewerElement = document.getElementById('imageViewerModal');
+        if (!imageViewerElement) return;
+
+        const viewerModal = new bootstrap.Modal(imageViewerElement);
+        const viewerImage = document.getElementById('viewerImage');
+        const pdfViewer = document.getElementById('pdfViewer');
+        const pdfIframe = pdfViewer.querySelector('iframe');
+        const viewerCaption = document.getElementById('viewerCaption');
+        const viewerLoader = document.getElementById('viewerLoader');
+        
+        document.addEventListener('click', function(e) {
+            const target = e.target.closest('.img-viewer, .pdf-viewer');
+            if (!target) return;
+            
+            e.preventDefault();
+            const src = target.src || target.href || target.getAttribute('data-src');
+            const caption = target.getAttribute('data-caption') || target.alt || 'Pratinjau';
+            const isPdf = src.toLowerCase().endsWith('.pdf') || target.classList.contains('pdf-viewer');
+            
+            console.log('Opening:', src, 'isPdf:', isPdf);
+
+            if (src) {
+                viewerLoader.classList.remove('d-none');
+                viewerCaption.innerText = caption;
+                
+                if (isPdf) {
+                    viewerImage.classList.add('d-none');
+                    pdfViewer.classList.remove('d-none');
+                    pdfIframe.src = src;
+                    viewerLoader.classList.add('d-none');
+                } else {
+                    pdfViewer.classList.add('d-none');
+                    viewerImage.classList.remove('d-none');
+                    viewerImage.src = ''; 
+                    viewerImage.onload = () => viewerLoader.classList.add('d-none');
+                    viewerImage.src = src;
+                }
+                viewerModal.show();
+            }
+        });
+        
+        // Clear src on hide
+        imageViewerElement.addEventListener('hidden.bs.modal', function () {
+            pdfIframe.src = '';
+            viewerImage.src = '';
+        });
+    });
+</script>
 </body>
 
 </html>

@@ -1,0 +1,26 @@
+{
+    "appId": "com.sibandes.plus",
+    "appName": "SiBansos Desa Plus",
+    "webDir": "www",
+    "bundledWebRuntime": false,
+    "server": {
+        "url": "http://ajarisi.rf.gd/",
+        "cleartext": true,
+        "allowNavigation": [
+            "ajarisi.rf.gd"
+        ]
+    },
+    "android": {
+        "allowMixedContent": true
+    },
+    "plugins": {
+        "Camera": {
+            "presentationStyle": "fullscreen"
+        },
+        "Geolocation": {
+            "permissions": [
+                "location"
+            ]
+        }
+    }
+}

@@ -36,23 +36,23 @@ try {
     $pdo = new PDO($dsn, DB_USER, DB_PASS);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 } catch (PDOException $e) {
-    echo "<div style='padding:50px; text-align:center; font-family:sans-serif;'>
-            <h2 style='color:#dc3545;'>Koneksi Database Gagal</h2>
-            <p>Sistem tidak dapat terhubung ke database. Silakan periksa file <code>config/database.php</code> anda.</p>
-            <p style='color:#6c757d; font-size:0.9em;'>Error: " . $e->getMessage() . "</p>
-            <a href='install/installer.php' style='display:inline-block; margin-top:20px; padding:10px 20px; background:#007bff; color:white; text-decoration:none; border-radius:5px;'>Jalankan Ulang Installer</a>
-          </div>";
+    echo '<div style=\'padding:50px; text-align:center; font-family:sans-serif;\'>
+            <h2 style="color:#dc3545;">Koneksi Database Terputus</h2>
+            <p>Sistem mengalami kendala teknis saat menghubungkan ke pusat data. Silakan hubungi tim IT atau periksa file konfigurasi database Anda.</p>
+            <a href="install/installer.php" style="display:inline-block; margin-top:20px; padding:10px 20px; background:#007bff; color:white; text-decoration:none; border-radius:5px;">Konfigurasi Ulang</a>
+          </div>';
     exit;
 }
 
 // 3. Auth & Routing Setup
 $isLoggedIn = isset($_SESSION['user']);
+$userRole = $_SESSION['user']['role'] ?? 'guest';
 // Direct guest to login, active user to dashboard as default
 $page = $_GET['page'] ?? ($isLoggedIn ? 'dashboard' : 'login');
 $action = $_GET['action'] ?? 'index';
 
 // 4. Access Control
-$guestPages = ['login', 'register', 'verify_otp', 'cek_bansos', 'captcha'];
+$guestPages = ['login', 'register', 'verify_otp', 'cek_bansos', 'captcha', 'berita', 'galeri', 'kontak', 'info'];
 
 // Redirect guest who tries to access protected pages
 if (!$isLoggedIn && !in_array($page, $guestPages)) {
@@ -105,18 +105,23 @@ if ($page === 'login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!isset($_SESSION['captcha_text']) || $captcha !== $_SESSION['captcha_text']) {
         $error = 'Kode Captcha salah!';
     } else {
-        $stmt = $pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'users WHERE username = ? LIMIT 1');
-        $stmt->execute([$username]);
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+        try {
+            $stmt = $pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'users WHERE username = ? LIMIT 1');
+            $stmt->execute([$username]);
+            $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        if ($user && password_verify($password, $user['password_hash'])) {
-            $_SESSION['user'] = $user;
-            // Update Last Login
-            $pdo->prepare('UPDATE ' . DB_PREFIX . 'users SET last_login = NOW() WHERE id = ?')->execute([$user['id']]);
-            header('Location: ?page=dashboard');
-            exit;
-        } else {
-            $error = 'Username atau password salah!';
+            if ($user && password_verify($password, $user['password_hash'])) {
+                $_SESSION['user'] = $user;
+                // Update Last Login
+                $pdo->prepare('UPDATE ' . DB_PREFIX . 'users SET last_login = NOW() WHERE id = ?')->execute([$user['id']]);
+                header('Location: ?page=dashboard');
+                exit;
+            } else {
+                $error = 'Username atau password salah!';
+            }
+        } catch (PDOException $e) {
+            // Log error internally if needed, but show safe message to user
+            $error = 'Terjadi kesalahan sistem saat mencoba masuk. Silakan coba beberapa saat lagi.';
         }
     }
 }
@@ -206,6 +211,9 @@ switch ($page) {
         break;
     case 'dokumentasi':
         include __DIR__ . '/app/Views/dokumentasi.php';
+        break;
+    case 'dokumentasi_registrasi_cetak':
+        include __DIR__ . '/app/Views/dokumentasi_registrasi_cetak.php';
         break;
     case 'profile':
         include __DIR__ . '/app/Views/profile.php';

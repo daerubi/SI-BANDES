@@ -78,9 +78,38 @@ function saveBase64Image($base64Data, $destination)
 
 try {
     $nik = $_POST['nik'];
-    $cleanName = preg_replace('/[^a-z0-9]/', '', strtolower($_POST['nama_lengkap']));
+    $namaLengkap = $_POST['nama_lengkap'];
+    $noKk = $_POST['no_kk'];
+    $cleanName = preg_replace('/[^a-z0-9]/', '', strtolower($namaLengkap));
     $prefix = $nik . '_' . $cleanName;
 
+    // 1. Check if NIK exists in Basic Resident Data (penduduk table)
+    $stmtCheckPenduduk = $pdo->prepare('SELECT id FROM ' . DB_PREFIX . 'penduduk WHERE nik = ? LIMIT 1');
+    $stmtCheckPenduduk->execute([$nik]);
+    if (!$stmtCheckPenduduk->fetch()) {
+        header('Location: ?page=usulan&error=not_found');
+        exit;
+    }
+
+    // 2. Enforce Mandatory Uploads (KTP, KK, Rumah Depan)
+    $hasKtp = !empty($_POST['file_ktp_base64']);
+    $hasKk = (isset($_FILES['file_kk']) && $_FILES['file_kk']['error'] == 0);
+    $hasRumah = !empty($_POST['foto_depan_base64']);
+
+    if (!$hasKtp || !$hasKk || !$hasRumah) {
+        header('Location: ?page=usulan&error=missing_files');
+        exit;
+    }
+
+    // 3. Check for existing proposal with same NIK, Name, and KK (Duplicate Check)
+    $checkStmt = $pdo->prepare('SELECT id FROM ' . DB_PREFIX . 'usulan_bantuan WHERE nik = ? AND nama_lengkap = ? AND no_kk = ? LIMIT 1');
+    $checkStmt->execute([$nik, $namaLengkap, $noKk]);
+    if ($checkStmt->fetch()) {
+        header('Location: ?page=usulan&error=duplicate');
+        exit;
+    }
+
+    // (Remaining file processing logic...)
     // Subdirectories
     $dirKtp = 'ktp/';
     $dirKk = 'kk/';
@@ -97,31 +126,24 @@ try {
             mkdir($uploadDir . $sub, 0755, true);
     }
 
-    // 1. KTP (Base64 from Cropper)
-    if (!empty($_POST['file_ktp_base64'])) {
-        saveBase64Image($_POST['file_ktp_base64'], $uploadDir . $fileKtpName);
+    // 1. KTP
+    saveBase64Image($_POST['file_ktp_base64'], $uploadDir . $fileKtpName);
+
+    // 2. KK
+    $ext = strtolower(pathinfo($_FILES['file_kk']['name'], PATHINFO_EXTENSION));
+    if ($ext === 'pdf') {
+        copy($_FILES['file_kk']['tmp_name'], $uploadDir . $fileKkName);
+    } else {
+        $tempKk = $uploadDir . $dirKk . 'temp_' . $prefix . '.jpg';
+        compressImage($_FILES['file_kk']['tmp_name'], $tempKk, 60);
+        convertImageToPdf($tempKk, $uploadDir . $fileKkName);
+        @unlink($tempKk);
     }
 
-    // 2. KK (Check if PDF or Image)
-    if (isset($_FILES['file_kk']) && $_FILES['file_kk']['error'] == 0) {
-        $ext = strtolower(pathinfo($_FILES['file_kk']['name'], PATHINFO_EXTENSION));
-        if ($ext === 'pdf') {
-            copy($_FILES['file_kk']['tmp_name'], $uploadDir . $fileKkName);
-        } else {
-            // First compress to temp, then convert
-            $tempKk = $uploadDir . $dirKk . 'temp_' . $prefix . '.jpg';
-            compressImage($_FILES['file_kk']['tmp_name'], $tempKk, 60);
-            convertImageToPdf($tempKk, $uploadDir . $fileKkName);
-            @unlink($tempKk);
-        }
-    }
+    // 3. Foto Rumah Depan
+    saveBase64Image($_POST['foto_depan_base64'], $uploadDir . $fileDpnName);
 
-    // 3. Foto Rumah Depan (Base64)
-    if (!empty($_POST['foto_depan_base64'])) {
-        saveBase64Image($_POST['foto_depan_base64'], $uploadDir . $fileDpnName);
-    }
-
-    // 4. Foto Rumah Dalam (Base64 - Opsional)
+    // 4. Foto Rumah Dalam (Opsional)
     if (!empty($_POST['foto_dalam_base64'])) {
         saveBase64Image($_POST['foto_dalam_base64'], $uploadDir . $fileDlmName);
     } else {
@@ -133,26 +155,29 @@ try {
 
     // Insert to DB
     $stmt = $pdo->prepare('INSERT INTO ' . DB_PREFIX . "usulan_bantuan 
-        (kode_usulan, user_id, nama_lengkap, nik, no_kk, jenis_kelamin, 
-        alamat_lengkap, kategori_bantuan, deskripsi_kebutuhan, 
+        (kode_usulan, user_id, nama_lengkap, tempat_lahir, tanggal_lahir, nik, no_kk, jenis_kelamin, 
+        status_perkawinan, alamat_lengkap, kategori_bantuan, deskripsi_kebutuhan, 
         file_ktp, file_kk, foto_rumah_depan, foto_rumah_dalam, 
         latitude, longitude, status, prioritas, desa_id, tanggal_usulan)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'sedang', 1, NOW())");
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'sedang', 1, NOW())");
 
     $stmt->execute([
         $kodeUsulan,
         $_SESSION['user']['id'],
-        $_POST['nama_lengkap'],
-        $_POST['nik'],
-        $_POST['no_kk'],
+        $namaLengkap,
+        $_POST['tempat_lahir'],
+        $_POST['tanggal_lahir'],
+        $nik,
+        $noKk,
         $_POST['jenis_kelamin'],
+        $_POST['status_perkawinan'],
         $_POST['alamat'],
         $_POST['kategori'],
         $_POST['deskripsi'],
         $fileKtpName,
         $fileKkName,
         $fileDpnName,
-        $fileDlmName ?? null,
+        $fileDlmName,
         $_POST['latitude'] ?? null,
         $_POST['longitude'] ?? null
     ]);

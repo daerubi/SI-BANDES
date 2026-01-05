@@ -1,8 +1,20 @@
 <?php
 // Usulan Form View
 $msg = '';
-if (isset($_GET['success']))
+$errorMsg = '';
+if (isset($_GET['success'])) {
     $msg = 'Usulan berhasil dikirim!';
+} elseif (isset($_GET['error'])) {
+    if ($_GET['error'] === 'duplicate') {
+        $errorMsg = 'Gagal: Usulan dengan NIK, Nama, dan KK tersebut sudah pernah diajukan.';
+    } elseif ($_GET['error'] === 'not_found') {
+        $errorMsg = 'NIK/Nama Anda tidak terdaftar sebagai penduduk desa ini. Silakan update data diri Anda ke kantor desa terlebih dahulu.';
+    } elseif ($_GET['error'] === 'missing_files') {
+        $errorMsg = 'Gagal: Anda harus mengupload Foto KTP, KK, dan Foto Rumah (Depan).';
+    } else {
+        $errorMsg = 'Terjadi kesalahan saat mengirim usulan.';
+    }
+}
 
 // Handle History View
 if (isset($_GET['action']) && $_GET['action'] === 'history') {
@@ -93,8 +105,15 @@ if (isset($_GET['action']) && $_GET['action'] === 'history') {
             <div class="card-body p-4">
 
                 <?php if ($msg): ?>
-                    <div class="alert alert-success alert-dismissible fade show">
+                    <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm rounded-3">
                         <i class="fas fa-check-circle me-2"></i> <?php echo $msg; ?>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($errorMsg): ?>
+                    <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm rounded-3">
+                        <i class="fas fa-exclamation-triangle me-2"></i> <?php echo $errorMsg; ?>
                         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                     </div>
                 <?php endif; ?>
@@ -121,6 +140,24 @@ if (isset($_GET['action']) && $_GET['action'] === 'history') {
                                 <option value="">- Pilih -</option>
                                 <option value="L">Laki-laki</option>
                                 <option value="P">Perempuan</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Tempat Lahir</label>
+                            <input type="text" name="tempat_lahir" class="form-control rounded-3" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Tanggal Lahir</label>
+                            <input type="date" name="tanggal_lahir" class="form-control rounded-3" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Status Perkawinan</label>
+                            <select name="status_perkawinan" class="form-select rounded-3" required>
+                                <option value="">- Pilih -</option>
+                                <option value="belum_kawin">Belum Kawin</option>
+                                <option value="kawin">Kawin</option>
+                                <option value="cerai_hidup">Cerai Hidup</option>
+                                <option value="cerai_mati">Cerai Mati</option>
                             </select>
                         </div>
                         <div class="col-md-12">
@@ -267,6 +304,8 @@ if (isset($_GET['action']) && $_GET['action'] === 'history') {
                                 <div class="btn-group">
                                     <button type="button" class="btn btn-outline-secondary" onclick="cropper.rotate(-90)" title="Putar Kiri"><i class="fas fa-undo"></i></button>
                                     <button type="button" class="btn btn-outline-secondary" onclick="cropper.rotate(90)" title="Putar Kanan"><i class="fas fa-redo"></i></button>
+                                    <button type="button" class="btn btn-outline-secondary" onclick="flipPhoto('h')" title="Balik Horizontal"><i class="fas fa-arrows-alt-h"></i></button>
+                                    <button type="button" class="btn btn-outline-secondary" onclick="flipPhoto('v')" title="Balik Vertikal"><i class="fas fa-arrows-alt-v"></i></button>
                                 </div>
                                 <div>
                                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
@@ -324,8 +363,20 @@ if (isset($_GET['action']) && $_GET['action'] === 'history') {
                         });
                     });
 
+                    let fH = 1, fV = 1;
+                    function flipPhoto(dir) {
+                        if (dir === 'h') {
+                            fH = fH === 1 ? -1 : 1;
+                            cropper.scaleX(fH);
+                        } else {
+                            fV = fV === 1 ? -1 : 1;
+                            cropper.scaleY(fV);
+                        }
+                    }
+
                     document.getElementById('editorModal').addEventListener('hidden.bs.modal', function() {
                         cropper.destroy();
+                        fH = 1; fV = 1;
                         document.getElementById(currentInputId).value = ""; // Clear file input
                     });
 

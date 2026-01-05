@@ -231,5 +231,3 @@ function toggleBlast(isBlast) {
 </script>
 
 <?php include __DIR__ . '/layout_footer.php'; ?>
-
-<?php include __DIR__ . '/layout_footer.php'; ?>

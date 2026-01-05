@@ -1,17 +1,18 @@
 <?php
+
 /**
  * CMS Bansos Desa - REST API
  * Version: 1.0.0
- * 
+ *
  * RESTful API untuk Web & Mobile App
  */
 
 // CORS headers
-header("Access-Control-Allow-Origin: *");
-header("Content-Type: application/json; charset=UTF-8");
-header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS, PATCH");
-header("Access-Control-Max-Age: 3600");
-header("Access-Control-Allow-Headers: Content-Type, Access-Control-Allow-Headers, Authorization, X-Requested-With, X-API-Key");
+header('Access-Control-Allow-Origin: *');
+header('Content-Type: application/json; charset=UTF-8');
+header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS, PATCH');
+header('Access-Control-Max-Age: 3600');
+header('Access-Control-Allow-Headers: Content-Type, Access-Control-Allow-Headers, Authorization, X-Requested-With, X-API-Key');
 
 // Handle preflight requests
 if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] == 'OPTIONS') {
@@ -89,12 +90,12 @@ class Database
     private function __construct()
     {
         try {
-            $dsn = "mysql:host=" . DB_HOST . ";port=" . DB_PORT . ";dbname=" . DB_NAME . ";charset=" . DB_CHARSET;
+            $dsn = 'mysql:host=' . DB_HOST . ';port=' . DB_PORT . ';dbname=' . DB_NAME . ';charset=' . DB_CHARSET;
             $this->connection = new PDO($dsn, DB_USER, DB_PASS);
             $this->connection->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
             $this->connection->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
         } catch (PDOException $e) {
-            error_log("Database connection failed: " . $e->getMessage());
+            error_log('Database connection failed: ' . $e->getMessage());
             ApiResponse::error('Database connection failed', 500);
         }
     }
@@ -123,10 +124,10 @@ class JWT
         $base64UrlHeader = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($header));
         $base64UrlPayload = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($payload));
 
-        $signature = hash_hmac('sha256', $base64UrlHeader . "." . $base64UrlPayload, self::$secret, true);
+        $signature = hash_hmac('sha256', $base64UrlHeader . '.' . $base64UrlPayload, self::$secret, true);
         $base64UrlSignature = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($signature));
 
-        return $base64UrlHeader . "." . $base64UrlPayload . "." . $base64UrlSignature;
+        return $base64UrlHeader . '.' . $base64UrlPayload . '.' . $base64UrlSignature;
     }
 
     public static function decode($jwt)
@@ -143,7 +144,7 @@ class JWT
         $base64UrlHeader = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($header));
         $base64UrlPayload = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($payload));
 
-        $signature = hash_hmac('sha256', $base64UrlHeader . "." . $base64UrlPayload, self::$secret, true);
+        $signature = hash_hmac('sha256', $base64UrlHeader . '.' . $base64UrlPayload, self::$secret, true);
         $base64UrlSignature = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($signature));
 
         if ($base64UrlSignature !== $signatureProvided) {
@@ -298,7 +299,7 @@ $router->get('health', function () {
 // Get desa info
 $router->get('desa', function () {
     $db = Database::getInstance();
-    $stmt = $db->query("SELECT * FROM " . DB_PREFIX . "desa_info LIMIT 1");
+    $stmt = $db->query('SELECT * FROM ' . DB_PREFIX . 'desa_info LIMIT 1');
     $desa = $stmt->fetch();
 
     if (!$desa) {
@@ -324,14 +325,14 @@ $router->post('auth/login', function () {
     }
 
     $db = Database::getInstance();
-    $stmt = $db->prepare("SELECT * FROM " . DB_PREFIX . "users WHERE username = ? AND status = 'active'");
+    $stmt = $db->prepare('SELECT * FROM ' . DB_PREFIX . "users WHERE username = ? AND status = 'active'");
     $stmt->execute([$data['username']]);
     $user = $stmt->fetch();
 
     if (!$user || !password_verify($data['password'], $user['password_hash'])) {
         // Update login attempts
         if ($user) {
-            $stmt = $db->prepare("UPDATE " . DB_PREFIX . "users SET login_attempts = login_attempts + 1, last_attempt = NOW() WHERE id = ?");
+            $stmt = $db->prepare('UPDATE ' . DB_PREFIX . 'users SET login_attempts = login_attempts + 1, last_attempt = NOW() WHERE id = ?');
             $stmt->execute([$user['id']]);
         }
 
@@ -341,7 +342,7 @@ $router->post('auth/login', function () {
     // Check if account is locked
     if ($user['login_attempts'] >= 5) {
         $lastAttempt = strtotime($user['last_attempt']);
-        $lockoutTime = 15 * 60; // 15 minutes
+        $lockoutTime = 15 * 60;  // 15 minutes
 
         if (time() - $lastAttempt < $lockoutTime) {
             ApiResponse::error('Account temporarily locked. Try again later.', 403);
@@ -349,7 +350,7 @@ $router->post('auth/login', function () {
     }
 
     // Reset login attempts
-    $stmt = $db->prepare("UPDATE " . DB_PREFIX . "users SET login_attempts = 0, last_login = NOW() WHERE id = ?");
+    $stmt = $db->prepare('UPDATE ' . DB_PREFIX . 'users SET login_attempts = 0, last_login = NOW() WHERE id = ?');
     $stmt->execute([$user['id']]);
 
     // Generate JWT token
@@ -402,14 +403,14 @@ $router->post('auth/register', function () {
     $db = Database::getInstance();
 
     // Check if username exists
-    $stmt = $db->prepare("SELECT id FROM " . DB_PREFIX . "users WHERE username = ?");
+    $stmt = $db->prepare('SELECT id FROM ' . DB_PREFIX . 'users WHERE username = ?');
     $stmt->execute([$data['username']]);
     if ($stmt->fetch()) {
         ApiResponse::validationError(['username' => 'Username already exists']);
     }
 
     // Check if nomor_wa exists
-    $stmt = $db->prepare("SELECT id FROM " . DB_PREFIX . "users WHERE nomor_wa = ?");
+    $stmt = $db->prepare('SELECT id FROM ' . DB_PREFIX . 'users WHERE nomor_wa = ?');
     $stmt->execute([$data['nomor_wa']]);
     if ($stmt->fetch()) {
         ApiResponse::validationError(['nomor_wa' => 'WhatsApp number already registered']);
@@ -417,14 +418,14 @@ $router->post('auth/register', function () {
 
     // Generate OTP
     $otpCode = str_pad(rand(0, 999999), 6, '0', STR_PAD_LEFT);
-    $otpExpires = date('Y-m-d H:i:s', time() + 600); // 10 minutes
+    $otpExpires = date('Y-m-d H:i:s', time() + 600);  // 10 minutes
 
     // Hash password
     $passwordHash = password_hash($data['password'], PASSWORD_DEFAULT);
 
     // Insert user
-    $stmt = $db->prepare("
-        INSERT INTO " . DB_PREFIX . "users 
+    $stmt = $db->prepare('
+        INSERT INTO ' . DB_PREFIX . "users 
         (username, password_hash, nama_lengkap, nomor_wa, email, otp_code, otp_expires, role, status, desa_id) 
         VALUES (?, ?, ?, ?, ?, ?, ?, 'user', 'pending', 1)
     ");
@@ -447,7 +448,7 @@ $router->post('auth/register', function () {
     ApiResponse::success([
         'user_id' => $userId,
         'otp_sent' => true,
-        'otp_code' => $otpCode // Remove this in production
+        'otp_code' => $otpCode  // Remove this in production
     ], 'Registration successful. Please verify OTP.', 201);
 });
 
@@ -460,7 +461,7 @@ $router->post('auth/verify-otp', function () {
     }
 
     $db = Database::getInstance();
-    $stmt = $db->prepare("SELECT * FROM " . DB_PREFIX . "users WHERE id = ?");
+    $stmt = $db->prepare('SELECT * FROM ' . DB_PREFIX . 'users WHERE id = ?');
     $stmt->execute([$data['user_id']]);
     $user = $stmt->fetch();
 
@@ -481,7 +482,7 @@ $router->post('auth/verify-otp', function () {
     }
 
     // Update user
-    $stmt = $db->prepare("UPDATE " . DB_PREFIX . "users SET otp_verified = 1, status = 'active', otp_code = NULL WHERE id = ?");
+    $stmt = $db->prepare('UPDATE ' . DB_PREFIX . "users SET otp_verified = 1, status = 'active', otp_code = NULL WHERE id = ?");
     $stmt->execute([$user['id']]);
 
     ApiResponse::success(null, 'OTP verified successfully');
@@ -501,9 +502,9 @@ $router->get('usulan', function () {
 
     // Admin can see all, user can only see their own
     if (in_array($role, ['super_admin', 'admin', 'operator'])) {
-        $stmt = $db->query("SELECT * FROM " . DB_PREFIX . "usulan_bantuan ORDER BY tanggal_usulan DESC");
+        $stmt = $db->query('SELECT * FROM ' . DB_PREFIX . 'usulan_bantuan ORDER BY tanggal_usulan DESC');
     } else {
-        $stmt = $db->prepare("SELECT * FROM " . DB_PREFIX . "usulan_bantuan WHERE user_id = ? ORDER BY tanggal_usulan DESC");
+        $stmt = $db->prepare('SELECT * FROM ' . DB_PREFIX . 'usulan_bantuan WHERE user_id = ? ORDER BY tanggal_usulan DESC');
         $stmt->execute([$userId]);
     }
 
@@ -517,7 +518,7 @@ $router->get('usulan/{id}', function ($params) {
     Auth::check();
 
     $db = Database::getInstance();
-    $stmt = $db->prepare("SELECT * FROM " . DB_PREFIX . "usulan_bantuan WHERE id = ?");
+    $stmt = $db->prepare('SELECT * FROM ' . DB_PREFIX . 'usulan_bantuan WHERE id = ?');
     $stmt->execute([$params['id']]);
     $usulan = $stmt->fetch();
 
@@ -595,9 +596,16 @@ $router->post('usulan', function () {
     $db = Database::getInstance();
     $userId = Auth::user();
 
+    // Check for duplicate usulan
+    $checkStmt = $db->prepare('SELECT id FROM ' . DB_PREFIX . 'usulan_bantuan WHERE nik = ? AND nama_lengkap = ? AND no_kk = ? LIMIT 1');
+    $checkStmt->execute([$data['nik'], $data['nama_lengkap'], $data['no_kk']]);
+    if ($checkStmt->fetch()) {
+        ApiResponse::error('Usulan dengan NIK, Nama, dan KK tersebut sudah pernah diajukan.', 409);
+    }
+
     // Insert usulan
-    $stmt = $db->prepare("
-        INSERT INTO " . DB_PREFIX . "usulan_bantuan 
+    $stmt = $db->prepare('
+        INSERT INTO ' . DB_PREFIX . "usulan_bantuan 
         (kode_usulan, user_id, nama_lengkap, nik, no_kk, jenis_kelamin, alamat_lengkap, 
          kategori_bantuan, sub_kategori, deskripsi_kebutuhan, file_ktp, file_kk, 
          foto_rumah_depan, foto_rumah_dalam, gps_latitude, gps_longitude, gps_accuracy,
@@ -649,7 +657,7 @@ $router->put('usulan/{id}/status', function ($params) {
     }
 
     $db = Database::getInstance();
-    $stmt = $db->prepare("UPDATE " . DB_PREFIX . "usulan_bantuan SET status = ?, catatan_admin = ? WHERE id = ?");
+    $stmt = $db->prepare('UPDATE ' . DB_PREFIX . 'usulan_bantuan SET status = ?, catatan_admin = ? WHERE id = ?');
     $stmt->execute([$data['status'], $data['catatan_admin'] ?? null, $params['id']]);
 
     ApiResponse::success(null, 'Status updated successfully');
@@ -696,19 +704,19 @@ $router->get('stats/dashboard', function () {
     $db = Database::getInstance();
 
     // Total usulan
-    $stmt = $db->query("SELECT COUNT(*) as total FROM " . DB_PREFIX . "usulan_bantuan");
+    $stmt = $db->query('SELECT COUNT(*) as total FROM ' . DB_PREFIX . 'usulan_bantuan');
     $totalUsulan = $stmt->fetch()['total'];
 
     // Usulan by status
-    $stmt = $db->query("SELECT status, COUNT(*) as count FROM " . DB_PREFIX . "usulan_bantuan GROUP BY status");
+    $stmt = $db->query('SELECT status, COUNT(*) as count FROM ' . DB_PREFIX . 'usulan_bantuan GROUP BY status');
     $byStatus = $stmt->fetchAll();
 
     // Total users
-    $stmt = $db->query("SELECT COUNT(*) as total FROM " . DB_PREFIX . "users");
+    $stmt = $db->query('SELECT COUNT(*) as total FROM ' . DB_PREFIX . 'users');
     $totalUsers = $stmt->fetch()['total'];
 
     // Recent usulan
-    $stmt = $db->query("SELECT * FROM " . DB_PREFIX . "usulan_bantuan ORDER BY tanggal_usulan DESC LIMIT 10");
+    $stmt = $db->query('SELECT * FROM ' . DB_PREFIX . 'usulan_bantuan ORDER BY tanggal_usulan DESC LIMIT 10');
     $recentUsulan = $stmt->fetchAll();
 
     ApiResponse::success([
@@ -723,7 +731,7 @@ $router->get('stats/dashboard', function () {
 try {
     $router->run();
 } catch (Exception $e) {
-    error_log("API Error: " . $e->getMessage());
+    error_log('API Error: ' . $e->getMessage());
     // echo "Error: " . $e->getMessage();
     ApiResponse::error('Internal server error', 500);
 }

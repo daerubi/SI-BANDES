@@ -203,9 +203,20 @@ $deviceClass = $isMobile ? 'mobile-device' : 'desktop-device';
             
             <div class="px-3 mt-4 mb-2 text-white-50 small text-uppercase ls-1 fw-bold opacity-50" style="font-size: 0.65rem;">Layanan & Data</div>
             <?php if (in_array($userRole, ['super_admin', 'admin', 'operator'])): ?>
-            <a href="?page=penduduk" class="nav-item <?php echo ($page == 'penduduk') ? 'active' : ''; ?>">
-                <i class="fas fa-users-viewfinder"></i> Data Penduduk
+            <a class="nav-item <?php echo ($page == 'penduduk') ? 'active' : ''; ?>" data-bs-toggle="collapse" href="#pendudukSubmenu">
+                <i class="fas fa-users-viewfinder"></i> Data Penduduk <i class="fas fa-chevron-down ms-auto small opacity-50"></i>
             </a>
+            <div class="collapse <?php echo ($page == 'penduduk') ? 'show' : ''; ?>" id="pendudukSubmenu">
+                <a href="?page=penduduk&view=dasar" class="nav-item border-0 py-2 ps-5 small <?php echo ($page == 'penduduk' && ($_GET['view'] ?? 'dasar') == 'dasar') ? 'active' : ''; ?>">
+                    <i class="fas fa-circle me-2" style="font-size: 0.5rem;"></i> Penduduk Dasar
+                </a>
+                <a href="?page=penduduk&view=usulan" class="nav-item border-0 py-2 ps-5 small <?php echo ($page == 'penduduk' && ($_GET['view'] ?? '') == 'usulan') ? 'active' : ''; ?>">
+                    <i class="fas fa-circle me-2" style="font-size: 0.5rem;"></i> Penduduk Usulan
+                </a>
+                <a href="?page=penduduk&view=bantuan" class="nav-item border-0 py-2 ps-5 small <?php echo ($page == 'penduduk' && ($_GET['view'] ?? '') == 'bantuan') ? 'active' : ''; ?>">
+                    <i class="fas fa-circle me-2" style="font-size: 0.5rem;"></i> Penduduk Penerima Bantuan
+                </a>
+            </div>
             <a href="?page=fasilitas" class="nav-item <?php echo ($page == 'fasilitas') ? 'active' : ''; ?>">
                 <i class="fas fa-place-of-worship"></i> Fasilitas Desa
             </a>

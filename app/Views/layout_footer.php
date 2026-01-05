@@ -29,6 +29,14 @@
                 </div>
                 <img src="" id="viewerImage" class="img-fluid rounded border border-white border-2 shadow-lg d-none" style="max-height: 85vh; object-fit: contain; background: #000;">
             </div>
+            <!-- Viewer Controls -->
+            <div id="viewerControls" class="modal-footer border-0 justify-content-center gap-2 d-none">
+                <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3" onclick="viewerCropper.rotate(-90)"><i class="fas fa-undo me-1"></i> Putar -90°</button>
+                <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3" onclick="viewerCropper.rotate(90)"><i class="fas fa-redo me-1"></i> Putar +90°</button>
+                <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3" id="btnFlipH"><i class="fas fa-arrows-alt-h me-1"></i> Balik H</button>
+                <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3" id="btnFlipV"><i class="fas fa-arrows-alt-v me-1"></i> Balik V</button>
+                <button type="button" class="btn btn-sm btn-light rounded-pill px-3" id="btnReset"><i class="fas fa-sync-alt me-1"></i> Reset</button>
+            </div>
         </div>
     </div>
 </div>
@@ -36,6 +44,9 @@
 <!-- Mobile Bridge (Capacitor/Native Features) -->
 <script src="assets/js/mobile.bundle.js"></script>
 <script>
+    let viewerCropper;
+    let flipH = 1, flipV = 1;
+
     document.addEventListener('DOMContentLoaded', function() {
         const imageViewerElement = document.getElementById('imageViewerModal');
         if (!imageViewerElement) return;
@@ -56,8 +67,6 @@
             const caption = target.getAttribute('data-caption') || target.alt || 'Pratinjau';
             const isPdf = src.toLowerCase().endsWith('.pdf') || target.classList.contains('pdf-viewer');
             
-            console.log('Opening:', src, 'isPdf:', isPdf);
-
             if (src) {
                 viewerLoader.classList.remove('d-none');
                 viewerCaption.innerText = caption;
@@ -67,19 +76,62 @@
                     pdfViewer.classList.remove('d-none');
                     pdfIframe.src = src;
                     viewerLoader.classList.add('d-none');
+                    document.getElementById('viewerControls').classList.add('d-none');
                 } else {
                     pdfViewer.classList.add('d-none');
                     viewerImage.classList.remove('d-none');
                     viewerImage.src = ''; 
-                    viewerImage.onload = () => viewerLoader.classList.add('d-none');
+                    viewerImage.onload = () => {
+                        viewerLoader.classList.add('d-none');
+                        initViewerCropper();
+                    };
                     viewerImage.src = src;
                 }
                 viewerModal.show();
             }
         });
-        
-        // Clear src on hide
+
+        function initViewerCropper() {
+            if (viewerCropper) viewerCropper.destroy();
+            viewerCropper = new Cropper(viewerImage, {
+                dragMode: 'move',
+                autoCropArea: 1,
+                restore: false,
+                guides: false,
+                center: false,
+                highlight: false,
+                cropBoxMovable: false,
+                cropBoxResizable: false,
+                toggleDragModeOnDblclick: false,
+                background: false,
+                ready() {
+                    document.getElementById('viewerControls').classList.remove('d-none');
+                }
+            });
+        }
+
+        document.getElementById('btnFlipH').addEventListener('click', function() {
+            flipH = flipH === 1 ? -1 : 1;
+            viewerCropper.scaleX(flipH);
+        });
+
+        document.getElementById('btnFlipV').addEventListener('click', function() {
+            flipV = flipV === 1 ? -1 : 1;
+            viewerCropper.scaleY(flipV);
+        });
+
+        document.getElementById('btnReset').addEventListener('click', function() {
+            viewerCropper.reset();
+            flipH = 1; flipV = 1;
+        });
+
         imageViewerElement.addEventListener('hidden.bs.modal', function () {
+            if (viewerCropper) {
+                viewerCropper.destroy();
+                viewerCropper = null;
+            }
+            document.getElementById('viewerControls').classList.add('d-none');
+            flipH = 1; flipV = 1;
             pdfIframe.src = '';
             viewerImage.src = '';
         });

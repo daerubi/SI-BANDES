@@ -2,8 +2,23 @@
 // Usulan Process Controller
 // Handles File Uploads (Compression & Renaming) and DB Insertion
 
+// Increase PHP limits for large base64 uploads
+@ini_set('post_max_size', '50M');
+@ini_set('upload_max_filesize', '50M');
+@ini_set('memory_limit', '256M');
+@ini_set('max_execution_time', '300');
+
 if (!isset($_SESSION['user'])) {
     die('Akses ditolak. Silakan login.');
+}
+
+// Error logging function
+function logUploadError($message)
+{
+    $logFile = __DIR__ . '/../../uploads/upload_errors.log';
+    $timestamp = date('Y-m-d H:i:s');
+    file_put_contents($logFile, "[$timestamp] $message\n", FILE_APPEND);
+    error_log("[USULAN-UPLOAD] $message");
 }
 
 if (file_exists(__DIR__ . '/../../vendor/autoload.php')) {
@@ -12,32 +27,70 @@ if (file_exists(__DIR__ . '/../../vendor/autoload.php')) {
 
 $uploadDir = __DIR__ . '/../../uploads/';
 if (!is_dir($uploadDir)) {
-    mkdir($uploadDir, 0755, true);
+    if (!mkdir($uploadDir, 0777, true)) {
+        logUploadError("Failed to create upload directory: $uploadDir");
+        die('Error: Cannot create upload directory. Contact administrator.');
+    }
 }
-@chmod($uploadDir, 0755);
+@chmod($uploadDir, 0777);
+
+// Check if directory is writable
+if (!is_writable($uploadDir)) {
+    logUploadError("Upload directory not writable: $uploadDir");
+    die('Error: Upload directory is not writable. Contact administrator.');
+}
 
 // Compress Image Helper
 function compressImage($source, $destination, $quality)
 {
-    $info = getimagesize($source);
-    if ($info['mime'] == 'image/jpeg')
-        $image = imagecreatefromjpeg($source);
-    elseif ($info['mime'] == 'image/gif')
-        $image = imagecreatefromgif($source);
-    elseif ($info['mime'] == 'image/png')
-        $image = imagecreatefrompng($source);
-    else
+    if (!file_exists($source)) {
+        logUploadError("Source image not found: $source");
         return false;
+    }
 
-    imagejpeg($image, $destination, $quality);  // Save as JPEG
-    @imagedestroy($image);
-    return true;
+    try {
+        $info = @getimagesize($source);
+        if (!$info) {
+            logUploadError("Cannot get image size: $source");
+            return false;
+        }
+
+        if ($info['mime'] == 'image/jpeg')
+            $image = imagecreatefromjpeg($source);
+        elseif ($info['mime'] == 'image/gif')
+            $image = imagecreatefromgif($source);
+        elseif ($info['mime'] == 'image/png')
+            $image = imagecreatefrompng($source);
+        else {
+            logUploadError('Unsupported image type: ' . $info['mime']);
+            return false;
+        }
+
+        if (!$image) {
+            logUploadError("Failed to create image from source: $source");
+            return false;
+        }
+
+        $result = imagejpeg($image, $destination, $quality);
+        @imagedestroy($image);
+
+        if (!$result) {
+            logUploadError("Failed to save compressed image: $destination");
+            return false;
+        }
+
+        return true;
+    } catch (Exception $e) {
+        logUploadError('Image compression error: ' . $e->getMessage());
+        return false;
+    }
 }
 
 // Convert Image to PDF using TCPDF
 function convertImageToPdf($source, $destination)
 {
     if (!class_exists('\TCPDF')) {
+        logUploadError('TCPDF not available, copying file instead');
         return copy($source, $destination);
     }
     try {
@@ -52,12 +105,12 @@ function convertImageToPdf($source, $destination)
         $imgHeight = $imgSize[1];
 
         // Calculate scale to fit page (A4: 210x297mm)
-        $msg = '';
         $pdf->Image($source, 15, 15, 180, 0, '', '', '', false, 300, '', false, false, 0);
 
         $pdf->Output($destination, 'F');
         return true;
     } catch (Exception $e) {
+        logUploadError('PDF conversion error: ' . $e->getMessage());
         // Fallback: Just copy file if PDF fails
         return copy($source, $destination);
     }
@@ -66,20 +119,67 @@ function convertImageToPdf($source, $destination)
 // Helper to save base64 to file
 function saveBase64Image($base64Data, $destination)
 {
-    if (empty($base64Data))
+    if (empty($base64Data)) {
+        logUploadError("Empty base64 data for: $destination");
         return false;
-    $data = explode(',', $base64Data);
-    if (count($data) < 2)
+    }
+
+    try {
+        $data = explode(',', $base64Data);
+        if (count($data) < 2) {
+            logUploadError("Invalid base64 format for: $destination");
+            return false;
+        }
+
+        $decoded = base64_decode($data[1]);
+        if ($decoded === false) {
+            logUploadError("Base64 decode failed for: $destination");
+            return false;
+        }
+
+        // Check decoded size
+        $size = strlen($decoded);
+        logUploadError("Decoded size for $destination: " . number_format($size) . ' bytes');
+
+        if ($size > 10 * 1024 * 1024) {  // 10MB limit
+            logUploadError('Decoded image too large: ' . number_format($size) . ' bytes');
+            return false;
+        }
+
+        $result = file_put_contents($destination, $decoded);
+        if ($result === false) {
+            logUploadError("Failed to write file: $destination");
+            return false;
+        }
+
+        @chmod($destination, 0644);
+        logUploadError("Successfully saved: $destination (" . number_format($result) . ' bytes)');
+        return true;
+    } catch (Exception $e) {
+        logUploadError("Base64 save error for $destination: " . $e->getMessage());
         return false;
-    $decoded = base64_decode($data[1]);
-    file_put_contents($destination, $decoded);
-    return true;
+    }
 }
 
 try {
-    $nik = $_POST['nik'];
-    $namaLengkap = $_POST['nama_lengkap'];
-    $noKk = $_POST['no_kk'];
+    // Check if POST data was received
+    if (empty($_POST)) {
+        logUploadError('No POST data received. POST size may exceed post_max_size.');
+        die('Error: No data received. File may be too large. Maximum size: ' . ini_get('post_max_size'));
+    }
+
+    logUploadError('Processing new usulan submission');
+
+    $nik = $_POST['nik'] ?? '';
+    $namaLengkap = $_POST['nama_lengkap'] ?? '';
+    $noKk = $_POST['no_kk'] ?? '';
+
+    if (empty($nik) || empty($namaLengkap) || empty($noKk)) {
+        logUploadError("Missing required fields: NIK=$nik, Name=$namaLengkap, KK=$noKk");
+        header('Location: ?page=usulan&error=missing_data');
+        exit;
+    }
+
     $cleanName = preg_replace('/[^a-z0-9]/', '', strtolower($namaLengkap));
     $prefix = $nik . '_' . $cleanName;
 
@@ -87,6 +187,7 @@ try {
     $stmtCheckPenduduk = $pdo->prepare('SELECT id FROM ' . DB_PREFIX . 'penduduk WHERE nik = ? LIMIT 1');
     $stmtCheckPenduduk->execute([$nik]);
     if (!$stmtCheckPenduduk->fetch()) {
+        logUploadError("NIK not found in penduduk table: $nik");
         header('Location: ?page=usulan&error=not_found');
         exit;
     }
@@ -96,22 +197,23 @@ try {
     $hasKk = (isset($_FILES['file_kk']) && $_FILES['file_kk']['error'] == 0);
     $hasRumah = !empty($_POST['foto_depan_base64']);
 
+    logUploadError('Upload check - KTP: ' . ($hasKtp ? 'Yes' : 'No') . ', KK: ' . ($hasKk ? 'Yes' : 'No') . ', Rumah: ' . ($hasRumah ? 'Yes' : 'No'));
+
     if (!$hasKtp || !$hasKk || !$hasRumah) {
+        logUploadError('Missing required files');
         header('Location: ?page=usulan&error=missing_files');
         exit;
     }
 
-    // 3. Duplicate Check: Block if there is an existing proposal for (NIK, KK, Name) that is NOT 'ditolak' or 'selesai' (active or approved)
-    // Actually, user requested strict unique proposal based on nama, nik, kk.
-    // We will block if ANY proposal is currently being processed or approved.
+    // 3. Duplicate Check
     $checkStmt = $pdo->prepare('SELECT id FROM ' . DB_PREFIX . "usulan_bantuan WHERE nik = ? AND no_kk = ? AND nama_lengkap = ? AND status IN ('pending', 'disetujui') LIMIT 1");
     $checkStmt->execute([$nik, $noKk, $namaLengkap]);
     if ($checkStmt->fetch()) {
+        logUploadError("Duplicate proposal detected for NIK: $nik");
         header('Location: ?page=usulan&error=duplicate');
         exit;
     }
 
-    // (Remaining file processing logic...)
     // Subdirectories
     $dirKtp = 'ktp/';
     $dirKk = 'kk/';
@@ -124,30 +226,56 @@ try {
 
     // Ensure Dirs exist
     foreach ([$dirKtp, $dirKk, $dirRumah] as $sub) {
-        if (!is_dir($uploadDir . $sub))
-            mkdir($uploadDir . $sub, 0755, true);
+        $fullPath = $uploadDir . $sub;
+        if (!is_dir($fullPath)) {
+            if (!mkdir($fullPath, 0777, true)) {
+                logUploadError("Failed to create subdirectory: $fullPath");
+                die("Error: Cannot create directory: $sub");
+            }
+        }
+        @chmod($fullPath, 0777);
     }
 
     // 1. KTP
-    saveBase64Image($_POST['file_ktp_base64'], $uploadDir . $fileKtpName);
+    logUploadError('Saving KTP...');
+    if (!saveBase64Image($_POST['file_ktp_base64'], $uploadDir . $fileKtpName)) {
+        die('Error: Failed to save KTP image. Check upload_errors.log for details.');
+    }
 
     // 2. KK
+    logUploadError('Saving KK...');
     $ext = strtolower(pathinfo($_FILES['file_kk']['name'], PATHINFO_EXTENSION));
     if ($ext === 'pdf') {
-        copy($_FILES['file_kk']['tmp_name'], $uploadDir . $fileKkName);
+        if (!copy($_FILES['file_kk']['tmp_name'], $uploadDir . $fileKkName)) {
+            logUploadError('Failed to copy KK PDF');
+            die('Error: Failed to save KK file.');
+        }
     } else {
         $tempKk = $uploadDir . $dirKk . 'temp_' . $prefix . '.jpg';
-        compressImage($_FILES['file_kk']['tmp_name'], $tempKk, 60);
-        convertImageToPdf($tempKk, $uploadDir . $fileKkName);
+        if (!compressImage($_FILES['file_kk']['tmp_name'], $tempKk, 60)) {
+            logUploadError('Failed to compress KK image');
+            die('Error: Failed to process KK image.');
+        }
+        if (!convertImageToPdf($tempKk, $uploadDir . $fileKkName)) {
+            logUploadError('Failed to convert KK to PDF');
+            die('Error: Failed to convert KK to PDF.');
+        }
         @unlink($tempKk);
     }
 
     // 3. Foto Rumah Depan
-    saveBase64Image($_POST['foto_depan_base64'], $uploadDir . $fileDpnName);
+    logUploadError('Saving Foto Rumah Depan...');
+    if (!saveBase64Image($_POST['foto_depan_base64'], $uploadDir . $fileDpnName)) {
+        die('Error: Failed to save house front photo. Check upload_errors.log for details.');
+    }
 
     // 4. Foto Rumah Dalam (Opsional)
     if (!empty($_POST['foto_dalam_base64'])) {
-        saveBase64Image($_POST['foto_dalam_base64'], $uploadDir . $fileDlmName);
+        logUploadError('Saving Foto Rumah Dalam...');
+        if (!saveBase64Image($_POST['foto_dalam_base64'], $uploadDir . $fileDlmName)) {
+            logUploadError('Warning: Failed to save interior photo, continuing anyway');
+            $fileDlmName = null;
+        }
     } else {
         $fileDlmName = null;
     }
@@ -156,6 +284,7 @@ try {
     $kodeUsulan = 'BANSOS-' . date('ymd') . '-' . rand(100, 999);
 
     // Insert to DB
+    logUploadError('Inserting to database...');
     $stmt = $pdo->prepare('INSERT INTO ' . DB_PREFIX . "usulan_bantuan 
         (kode_usulan, user_id, nama_lengkap, tempat_lahir, tanggal_lahir, nik, no_kk, jenis_kelamin, 
         status_perkawinan, alamat_lengkap, kategori_bantuan, deskripsi_kebutuhan, 
@@ -184,9 +313,11 @@ try {
         $_POST['longitude'] ?? null
     ]);
 
+    logUploadError("Usulan successfully saved with code: $kodeUsulan");
     header('Location: ?page=usulan&success=1');
     exit;
 } catch (Exception $e) {
-    die('Gagal memproses usulan: ' . $e->getMessage());
+    logUploadError('Fatal error: ' . $e->getMessage() . ' | ' . $e->getTraceAsString());
+    die('Gagal memproses usulan: ' . $e->getMessage() . '<br><br>Detail error telah dicatat. Hubungi administrator.');
 }
 ?>

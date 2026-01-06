@@ -79,7 +79,7 @@ echo [STEP 6/6] Creating deployment ZIP package...
 echo.
 
 REM Use PowerShell to create ZIP (excluding unnecessary files)
-powershell -Command "& {Compress-Archive -Path @('app','assets','config','install','uploads','www','index.php','index.html','manifest.json','README.md','installer-premium.html') -DestinationPath 'si-bandes-deployment.zip' -Force}"
+powershell -Command "& {Compress-Archive -Path @('app','assets','config','install','uploads','www','index.php','index.html','manifest.json','DEPLOYMENT_README.md','installer-premium.html') -DestinationPath 'si-bandes-deployment.zip' -Force}"
 
 if exist "si-bandes-deployment.zip" (
     echo [OK] Deployment ZIP created: si-bandes-deployment.zip

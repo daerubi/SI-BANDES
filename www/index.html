@@ -104,11 +104,65 @@
     </div>
 
     <script>
-        // Redirect to remote server
+        // Auto-Login with saved credentials
         const REMOTE_URL = "http://ajarisi.rf.gd/";
 
-        // Timeout check for connection
+        // Check for saved credentials and auto-login
+        function checkAutoLogin() {
+            const savedUsername = localStorage.getItem('si_bandes_username');
+            const savedPassword = localStorage.getItem('si_bandes_password');
+            const rememberMe = localStorage.getItem('si_bandes_remember');
+
+            if (rememberMe === 'true' && savedUsername && savedPassword) {
+                console.log('[AUTO-LOGIN] Credentials found, attempting auto-login...');
+
+                // Auto-login by redirecting with credentials as POST data
+                // Note: For security, this should use session tokens in production
+                const loginUrl = REMOTE_URL + 'index.php?page=login_process';
+
+                // Create form for auto-submit
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = loginUrl;
+
+                const usernameInput = document.createElement('input');
+                usernameInput.type = 'hidden';
+                usernameInput.name = 'username';
+                usernameInput.value = savedUsername;
+                form.appendChild(usernameInput);
+
+                const passwordInput = document.createElement('input');
+                passwordInput.type = 'hidden';
+                passwordInput.name = 'password';
+                passwordInput.value = savedPassword;
+                form.appendChild(passwordInput);
+
+                const autoLoginInput = document.createElement('input');
+                autoLoginInput.type = 'hidden';
+                autoLoginInput.name = 'auto_login';
+                autoLoginInput.value = '1';
+                form.appendChild(autoLoginInput);
+
+                document.body.appendChild(form);
+
+                setTimeout(() => {
+                    form.submit();
+                }, 1500);
+
+                return true;
+            }
+            return false;
+        }
+
+        // Connection check and redirect
         setTimeout(() => {
+            // Check auto-login first
+            if (checkAutoLogin()) {
+                console.log('[AUTO-LOGIN] Redirecting with saved credentials...');
+                return;
+            }
+
+            // Normal connection check
             fetch(REMOTE_URL + 'api/v1/health', { mode: 'no-cors' })
                 .then(() => {
                     window.location.href = REMOTE_URL;
@@ -117,12 +171,33 @@
                     document.querySelector('.loader').style.display = 'none';
                     document.getElementById('errorBox').style.display = 'block';
                 });
-        }, 3000);
+        }, 2000);
 
-        // Auto-redirect if everything is fine
+        // Expose save credentials function for web to call
+        window.saveCredentials = function (username, password, remember) {
+            if (remember) {
+                localStorage.setItem('si_bandes_username', username);
+                localStorage.setItem('si_bandes_password', password);
+                localStorage.setItem('si_bandes_remember', 'true');
+                console.log('[AUTO-LOGIN] Credentials saved');
+            } else {
+                localStorage.removeItem('si_bandes_username');
+                localStorage.removeItem('si_bandes_password');
+                localStorage.removeItem('si_bandes_remember');
+                console.log('[AUTO-LOGIN] Credentials cleared');
+            }
+        };
+
+        // Expose logout function
+        window.clearSavedLogin = function () {
+            localStorage.removeItem('si_bandes_username');
+            localStorage.removeItem('si_bandes_password');
+            localStorage.removeItem('si_bandes_remember');
+            console.log('[AUTO-LOGIN] Login cleared');
+        };
+
         window.addEventListener('load', () => {
-            // In a real mobile app, Capacitor would handle this
-            console.log("App ready");
+            console.log("[SI-BANDES] App ready");
         });
     </script>
 </body>

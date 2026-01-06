@@ -67,15 +67,10 @@ include __DIR__ . '/layout_header.php';
                         <div>
                             <h5 class="fw-bold mb-1">Status Terakhir</h5>
                             <?php
-                            $lastStatus = !empty($userProposals) ? ucfirst($userProposals[0]['status']) : '-';
-                            $statusColor = match (strtolower($lastStatus)) {
-                                'disetujui' => 'text-success',
-                                'ditolak' => 'text-danger',
-                                'pending' => 'text-warning',
-                                default => 'text-muted'
-                            };
+                            $lastStatus = !empty($userProposals) ? 'Sedang Ditinjau' : '-';
+                            $statusColor = !empty($userProposals) ? 'text-info' : 'text-muted';
                             ?>
-                            <h3 class="mb-0 <?php echo $statusColor; ?>"><?php echo $lastStatus; ?></h3>
+                            <h3 class="mb-0 <?php echo $statusColor; ?>" style="font-size: 1.5rem;"><?php echo $lastStatus; ?></h3>
                         </div>
                     </div>
                 </div>
@@ -200,14 +195,12 @@ include __DIR__ . '/layout_header.php';
                             </div>
                             <div class="small text-muted mb-2"><?php echo ucwords(str_replace('_', ' ', $p['kategori_bantuan'])); ?></div>
                             <?php
-                            $statusClass = match ($p['status']) {
-                                'pending' => 'bg-warning text-dark',
-                                'disetujui', 'selesai' => 'bg-success text-white',
-                                'ditolak' => 'bg-danger text-white',
-                                default => 'bg-secondary text-white'
-                            };
+                            // USER REQUEST: Hide actual status (approved/rejected) and only show "Sedang Ditinjau oleh Tim Pusat"
+                            // We will map all statuses to a generic message or keep it simple.
+                            $statusLabel = 'Sedang Ditinjau oleh Tim Pusat';
+                            $statusClass = 'bg-info text-white';
                             ?>
-                            <span class="badge <?php echo $statusClass; ?> rounded-1 w-100"><?php echo ucfirst($p['status']); ?></span>
+                            <span class="badge <?php echo $statusClass; ?> rounded-1 w-100"><?php echo $statusLabel; ?></span>
                         </div>
                         <?php endforeach; ?>
                     <?php endif; ?>

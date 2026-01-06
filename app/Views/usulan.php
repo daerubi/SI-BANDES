@@ -44,12 +44,14 @@ if (isset($_GET['action']) && $_GET['action'] === 'history') {
         <div class="row g-4">
             <?php
             foreach ($history as $row):
-                $statusColor = $row['status'] == 'disetujui' ? 'success' : ($row['status'] == 'ditolak' ? 'danger' : 'warning');
+                // USER REQUEST: Hide actual status and only show generic "Sedang Ditinjau"
+                $statusLabel = 'Sedang Ditinjau oleh Tim Pusat';
+                $statusColor = 'info';  // Uniform color
                 ?>
             <div class="col-md-6 col-lg-4">
                 <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden hover-card transition-all">
                     <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
-                        <span class="badge bg-<?php echo $statusColor; ?> rounded-pill"><?php echo strtoupper($row['status']); ?></span>
+                        <span class="badge bg-<?php echo $statusColor; ?> rounded-pill"><?php echo $statusLabel; ?></span>
                         <small class="text-muted"><?php echo date('d/m/Y', strtotime($row['tanggal_usulan'])); ?></small>
                     </div>
                     <div class="card-body">
@@ -205,8 +207,34 @@ if (isset($_GET['action']) && $_GET['action'] === 'history') {
                         </div>
                         <div class="col-md-12">
                             <label class="form-label">Deskripsi Kebutuhan</label>
-                            <textarea name="deskripsi" class="form-control rounded-3" rows="3" required
+                            <textarea name="deskripsi" id="deskripsiEditor" class="form-control rounded-3" rows="3" required
                                 placeholder="Jelaskan detail kondisi dan kebutuhan..."></textarea>
+                            
+                            <!-- Summernote Editor (Free, No API Key) -->
+                            <!-- jQuery first (required for Summernote) -->
+                            <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+                            <!-- Summernote CSS/JS -->
+                            <link href="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.css" rel="stylesheet">
+                            <script src="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.js"></script>
+                            
+                            <script>
+                                $(document).ready(function() {
+                                    $('#deskripsiEditor').summernote({
+                                        placeholder: 'Jelaskan detail kondisi dan kebutuhan...',
+                                        tabsize: 2,
+                                        height: 200,
+                                        toolbar: [
+                                          ['style', ['style']],
+                                          ['font', ['bold', 'underline', 'clear']],
+                                          ['color', ['color']],
+                                          ['para', ['ul', 'ol', 'paragraph']],
+                                          ['table', ['table']],
+                                          ['insert', ['link']],
+                                          ['view', ['fullscreen', 'codeview', 'help']]
+                                        ]
+                                    });
+                                });
+                            </script>
                         </div>
                     </div>
 
@@ -215,9 +243,115 @@ if (isset($_GET['action']) && $_GET['action'] === 'history') {
                         <i class="fas fa-map-marker-alt me-1"></i> Silakan klik pada peta tepat di lokasi rumah Anda untuk memudahkan verifikasi lapangan.
                     </div>
                     
+                    <?php
+                    // Fetch Village Center for default view
+                    $stmtDesa = $pdo->query('SELECT latitude, longitude FROM ' . DB_PREFIX . 'desa_info LIMIT 1');
+                    $desaLoc = $stmtDesa->fetch(PDO::FETCH_ASSOC);
+                    $defLat = !empty($desaLoc['latitude']) ? $desaLoc['latitude'] : '-6.2088';
+                    $defLng = !empty($desaLoc['longitude']) ? $desaLoc['longitude'] : '106.8456';
+                    ?>
+                    
+                    <!-- Leaflet Map Dependencies -->
                     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
                     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-                    <div id="map-picker" class="border rounded-4 mb-3" style="height: 350px; z-index: 1;"></div>
+                    
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <small class="text-muted">Geser pin untuk akurasi lebih baik.</small>
+                        <button type="button" id="btn-locate-me" class="btn btn-sm btn-outline-primary">
+                            <i class="fas fa-crosshairs me-1"></i> Lokasi Saya
+                        </button>
+                    </div>
+                    
+                    <div id="map-picker" class="border rounded-4 mb-3" style="height: 350px; width: 100%; background: #e0e0e0;"></div>
+                    
+                    <!-- Initialize Map IMMEDIATELY After Container -->
+                    <script>
+                    (function() {
+                        console.log('[USULAN-MAP] Script started');
+                        
+                        // Wait short moment for CSS to apply
+                        setTimeout(function() {
+                            try {
+                                console.log('[USULAN-MAP] Checking Leaflet...', typeof L);
+                                
+                                if (typeof L === 'undefined') {
+                                    console.error('[USULAN-MAP] Leaflet not loaded!');
+                                    document.getElementById('map-picker').innerHTML = '<div class="d-flex align-items-center justify-content-center h-100 text-danger"><i class="fas fa-exclamation-triangle me-2"></i> Gagal memuat peta. Refresh halaman.</div>';
+                                    return;
+                                }
+                                
+                                // Fix Leaflet icon paths
+                                delete L.Icon.Default.prototype._getIconUrl;
+                                L.Icon.Default.mergeOptions({
+                                    iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+                                    iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+                                    shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+                                });
+                                
+                                console.log('[USULAN-MAP] Initializing map...');
+                                
+                                // Create map
+                                window.usulanMap = L.map('map-picker').setView([<?php echo $defLat; ?>, <?php echo $defLng; ?>], 15);
+                                window.usulanMarker = null;
+                                
+                                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                                    attribution: '&copy; OpenStreetMap',
+                                    maxZoom: 19
+                                }).addTo(window.usulanMap);
+                                
+                                console.log('[USULAN-MAP] Map created successfully!');
+                                
+                                // Click handler
+                                window.usulanMap.on('click', function(e) {
+                                    console.log('[USULAN-MAP] Map clicked:', e.latlng);
+                                    updateMapCoords(e.latlng.lat, e.latlng.lng);
+                                });
+                                
+                                // Function to update coordinates
+                                window.updateMapCoords = function(lat, lng) {
+                                    document.getElementById('lat').value = parseFloat(lat).toFixed(7);
+                                    document.getElementById('lng').value = parseFloat(lng).toFixed(7);
+                                    
+                                    if (window.usulanMarker) {
+                                        window.usulanMarker.setLatLng([lat, lng]);
+                                    } else {
+                                        window.usulanMarker = L.marker([lat, lng], {draggable: true}).addTo(window.usulanMap);
+                                        window.usulanMarker.on('dragend', function(e) {
+                                            var pos = window.usulanMarker.getLatLng();
+                                            window.updateMapCoords(pos.lat, pos.lng);
+                                        });
+                                    }
+                                    window.usulanMap.setView([lat, lng], 17);
+                                };
+                                
+                                // GPS Button Handler
+                                document.getElementById('btn-locate-me').addEventListener('click', function() {
+                                    console.log('[USULAN-MAP] GPS button clicked');
+                                    if (navigator.geolocation) {
+                                        console.log('[USULAN-MAP] Requesting geolocation...');
+                                        navigator.geolocation.getCurrentPosition(
+                                            function(pos) {
+                                                console.log('[USULAN-MAP] GPS Success:', pos.coords.latitude, pos.coords.longitude);
+                                                window.updateMapCoords(pos.coords.latitude, pos.coords.longitude);
+                                            },
+                                            function(err) {
+                                                console.error('[USULAN-MAP] GPS Error:', err);
+                                                alert('Tidak dapat mengakses GPS.\n\nPastikan:\n1. Izin lokasi diberikan\n2. GPS aktif\n\nError: ' + err.message);
+                                            },
+                                            { enableHighAccuracy: true, timeout: 10000 }
+                                        );
+                                    } else {
+                                        alert('Browser tidak mendukung GPS!');
+                                    }
+                                });
+                                
+                            } catch(e) {
+                                console.error('[USULAN-MAP] Error:', e);
+                                document.getElementById('map-picker').innerHTML = '<div class="d-flex align-items-center justify-content-center h-100 text-danger"><i class="fas fa-exclamation-triangle me-2"></i> Error: ' + e.message + '</div>';
+                            }
+                        }, 200);
+                    })();
+                    </script>
                     
                     <div class="row g-3 mb-4">
                         <div class="col-md-6">
@@ -317,11 +451,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'history') {
                 </div>
 
                 <?php
-                // Fetch Village Center for default view
-                $stmtDesa = $pdo->query('SELECT latitude, longitude FROM ' . DB_PREFIX . 'desa_info LIMIT 1');
-                $desaLoc = $stmtDesa->fetch(PDO::FETCH_ASSOC);
-                $defLat = !empty($desaLoc['latitude']) ? $desaLoc['latitude'] : '-6.2088';
-                $defLng = !empty($desaLoc['longitude']) ? $desaLoc['longitude'] : '106.8456';
+                // PHP block was already moved up, this is now in the JavaScript section
                 ?>
 
                 <script>
@@ -329,9 +459,86 @@ if (isset($_GET['action']) && $_GET['action'] === 'history') {
                     let currentInputId, currentPreviewId, currentHiddenId;
                     const editorModal = new bootstrap.Modal(document.getElementById('editorModal'));
                     const editorImage = document.getElementById('editorImage');
+                    let map, marker; // Global for MobileBridge
+
+                    // Helper to update Inputs and Map Marker
+                    function updateInputs(lat, lng) {
+                        console.log('updateInputs called:', lat, lng);
+                        document.getElementById('lat').value = parseFloat(lat).toFixed(7);
+                        document.getElementById('lng').value = parseFloat(lng).toFixed(7);
+                        if (map) {
+                            const newLatLng = [lat, lng];
+                            if (marker) {
+                                marker.setLatLng(newLatLng);
+                            } else {
+                                marker = L.marker(newLatLng, {draggable: true}).addTo(map);
+                                marker.on('dragend', function(event) {
+                                    var position = marker.getLatLng();
+                                    document.getElementById('lat').value = position.lat.toFixed(7);
+                                    document.getElementById('lng').value = position.lng.toFixed(7);
+                                });
+                            }
+                            map.setView(newLatLng, 17);
+                        } else {
+                            console.warn('Map not initialized yet');
+                        }
+                    }
+
+                    // --- POLYFILL FOR WEB (GPS & OCR) ---
+                    if (typeof MobileBridge === 'undefined') {
+                        window.MobileBridge = {
+                            autoFillGPS: function(latId, lngId) {
+                                console.log('autoFillGPS called');
+                                if (navigator.geolocation) {
+                                     console.log('Requesting geolocation...');
+                                     navigator.geolocation.getCurrentPosition(
+                                         function(pos) {
+                                             console.log('GPS Success:', pos.coords.latitude, pos.coords.longitude);
+                                             updateInputs(pos.coords.latitude, pos.coords.longitude);
+                                         }, 
+                                         function(err) {
+                                             console.error('GPS Error:', err.message, err.code);
+                                             alert('Tidak dapat mengakses lokasi GPS.\n\nPastikan:\n1. Anda memberikan izin lokasi ke browser\n2. GPS/Location aktif di perangkat\n3. Menggunakan HTTPS atau localhost\n\nError: ' + err.message);
+                                         }, 
+                                         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+                                     );
+                                } else {
+                                    alert('Browser Anda tidak mendukung Geolocation.');
+                                }
+                            },
+                            scanKTP: async function(base64, progressCallback) {
+                                if (typeof Tesseract === 'undefined') {
+                                    console.error("Tesseract not loaded");
+                                    return null;
+                                }
+                                const worker = Tesseract.createWorker({
+                                    logger: m => {
+                                        if (progressCallback) progressCallback({
+                                            status: (m.status==='recognizing text'?'recognizing text':'init'),
+                                            progress: m.progress
+                                        });
+                                    }
+                                });
+                                try {
+                                    await worker.load();
+                                    await worker.loadLanguage('ind');
+                                    await worker.initialize('ind');
+                                    const { data: { text } } = await worker.recognize(base64);
+                                    await worker.terminate();
+                                    
+                                    const match = text.match(/\b\d{16}\b/);
+                                    return { nik: match ? match[0] : null, raw: text };
+                                } catch (e) {
+                                    console.error('OCR Error:', e);
+                                    return null;
+                                }
+                            }
+                        };
+                    }
 
                     function initCropper(inputId, previewId, hiddenId) {
                         const input = document.getElementById(inputId);
+                        if (!input) return;
                         input.addEventListener('change', function(e) {
                             if (e.target.files && e.target.files[0]) {
                                 currentInputId = inputId;
@@ -375,18 +582,16 @@ if (isset($_GET['action']) && $_GET['action'] === 'history') {
                     }
 
                     document.getElementById('editorModal').addEventListener('hidden.bs.modal', function() {
-                        cropper.destroy();
+                        if(cropper) cropper.destroy();
                         fH = 1; fV = 1;
-                        document.getElementById(currentInputId).value = ""; // Clear file input
+                        document.getElementById(currentInputId).value = ""; 
                     });
 
                     document.getElementById('saveCrop').addEventListener('click', async function() {
-                        const canvas = cropper.getCroppedCanvas({
-                            maxWidth: 1600,
-                            maxHeight: 1600,
-                        });
-
-                        const base64 = canvas.toDataURL('image/jpeg', 0.7);
+                        if(!cropper) return;
+                        const canvas = cropper.getCroppedCanvas({ maxWidth: 1600, maxHeight: 1600 });
+                        const base64 = canvas.toDataURL('image/jpeg', 0.8);
+                        
                         document.getElementById(currentHiddenId).value = base64;
                         const preview = document.getElementById(currentPreviewId);
                         preview.src = base64;
@@ -394,8 +599,10 @@ if (isset($_GET['action']) && $_GET['action'] === 'history') {
                         
                         editorModal.hide();
 
-                        // TRIGGER: Geotagging
-                        MobileBridge.autoFillGPS('lat', 'lng');
+                        // TRIGGER: Geotagging (Now uses Polyfill on web)
+                        if (window.MobileBridge) {
+                            MobileBridge.autoFillGPS('lat', 'lng');
+                        }
 
                         // TRIGGER: OCR if KTP
                         if (currentInputId === 'inputKTP') {
@@ -421,47 +628,101 @@ if (isset($_GET['action']) && $_GET['action'] === 'history') {
                             if (result && result.nik) {
                                 ocrResult.classList.remove('d-none');
                                 detectedNIK.innerText = result.nik;
-                                if (!inputNik.value) inputNik.value = result.nik; // Auto-fill if empty
-                                
-                                // Show toast / feedback
-                                console.log("OCR Result:", result);
+                                if (!inputNik.value) inputNik.value = result.nik;
                             }
                         }
                     });
 
-                    // Initialize for all image inputs
+                    // Initialize Croppers
                     initCropper('inputKTP', 'prevKTP', 'base64KTP');
                     initCropper('inputDepan', 'prevDepan', 'base64Depan');
                     initCropper('inputDalam', 'prevDalam', 'base64Dalam');
 
-                    document.addEventListener('DOMContentLoaded', function() {
-                        // Keep the existing map logic
-                        var map = L.map('map-picker').setView([<?php echo $defLat; ?>, <?php echo $defLng; ?>], 15);
+                    // ========== MAP INITIALIZATION ==========
+                    function initializeMap() {
+                        console.log('[MAP] Starting initialization...');
                         
-                        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                            attribution: '&copy; OpenStreetMap contributors'
-                        }).addTo(map);
-
-                        var marker;
-
-                        map.on('click', function(e) {
-                            if (marker) {
-                                marker.setLatLng(e.latlng);
-                            } else {
-                                marker = L.marker(e.latlng, {draggable: true}).addTo(map);
-                                marker.on('dragend', function(event) {
-                                    var position = marker.getLatLng();
-                                    updateInputs(position.lat, position.lng);
-                                });
-                            }
-                            updateInputs(e.latlng.lat, e.latlng.lng);
-                        });
-
-                        function updateInputs(lat, lng) {
-                            document.getElementById('lat').value = lat.toFixed(7);
-                            document.getElementById('lng').value = lng.toFixed(7);
+                        // Check if Leaflet is loaded
+                        if (typeof L === 'undefined') {
+                            console.error('[MAP] Leaflet (L) is not defined! Script may not have loaded.');
+                            document.getElementById('map-picker').innerHTML = '<div class="d-flex align-items-center justify-content-center h-100 text-danger"><i class="fas fa-exclamation-triangle me-2"></i> Gagal memuat library peta. Refresh halaman.</div>';
+                            return;
                         }
-                    });
+
+                        // Check if container exists
+                        const container = document.getElementById('map-picker');
+                        if (!container) {
+                            console.error('[MAP] Container #map-picker not found!');
+                            return;
+                        }
+
+                        try {
+                            console.log('[MAP] Leaflet loaded, container found. Initializing...');
+                            
+                            // Fix Leaflet icon paths
+                            delete L.Icon.Default.prototype._getIconUrl;
+                            L.Icon.Default.mergeOptions({
+                                iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+                                iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+                                shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+                            });
+
+                            // Initialize map
+                            map = L.map('map-picker').setView([<?php echo $defLat; ?>, <?php echo $defLng; ?>], 15);
+                            
+                            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                                attribution: '&copy; OpenStreetMap contributors',
+                                maxZoom: 19
+                            }).addTo(map);
+
+                            console.log('[MAP] Map initialized successfully!');
+
+                            // Map click event
+                            map.on('click', function(e) {
+                                console.log('[MAP] Clicked at:', e.latlng);
+                                updateInputs(e.latlng.lat, e.latlng.lng);
+                            });
+
+                            // Auto-locate on load
+                            setTimeout(function() {
+                                if (navigator.geolocation) {
+                                    console.log('[MAP] Attempting auto-locate...');
+                                    navigator.geolocation.getCurrentPosition(
+                                        function(pos) {
+                                            console.log('[MAP] Auto-locate success:', pos.coords.latitude, pos.coords.longitude);
+                                            map.setView([pos.coords.latitude, pos.coords.longitude], 17);
+                                        },
+                                        function(err) {
+                                            console.warn('[MAP] Auto-locate failed:', err.message);
+                                        },
+                                        { timeout: 5000 }
+                                    );
+                                }
+                            }, 500);
+
+                        } catch(e) {
+                            console.error('[MAP] Initialization error:', e);
+                            container.innerHTML = '<div class="d-flex align-items-center justify-content-center h-100 text-danger"><i class="fas fa-exclamation-triangle me-2"></i> Error: ' + e.message + '</div>';
+                        }
+                    }
+
+                    // Wait for everything to be ready
+                    function waitForLeafletAndInit() {
+                        if (typeof L !== 'undefined' && document.getElementById('map-picker')) {
+                            console.log('[MAP] Leaflet and container ready, initializing...');
+                            initializeMap();
+                        } else {
+                            console.log('[MAP] Waiting for Leaflet or container...');
+                            setTimeout(waitForLeafletAndInit, 100);
+                        }
+                    }
+
+                    // Start waiting process
+                    if (document.readyState === 'loading') {
+                        document.addEventListener('DOMContentLoaded', waitForLeafletAndInit);
+                    } else {
+                        waitForLeafletAndInit();
+                    }
 
                     // Validation on submit
                     document.getElementById('usulanForm').onsubmit = function(e) {

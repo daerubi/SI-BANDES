@@ -11,9 +11,14 @@ try {
 
     // Count Penduduk (if table exists)
     $totalPenduduk = 0;
+    $totalLaki = 0;
+    $totalPerempuan = 0;
+    $totalKK = 0;
     try {
-        $stmt = $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'penduduk');
-        $totalPenduduk = $stmt->fetchColumn();
+        $totalPenduduk = $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'penduduk')->fetchColumn();
+        $totalLaki = $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "penduduk WHERE jenis_kelamin = 'L'")->fetchColumn();
+        $totalPerempuan = $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "penduduk WHERE jenis_kelamin = 'P'")->fetchColumn();
+        $totalKK = $pdo->query('SELECT COUNT(DISTINCT no_kk) FROM ' . DB_PREFIX . 'penduduk')->fetchColumn();
     } catch (Exception $e) {  /* ignore if table missing */
     }
 
@@ -37,10 +42,28 @@ try {
     $approvedUsulan = 0;
     $rejectedUsulan = 0;
     try {
-        $stmt = $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "usulan_bantuan WHERE status = 'approved'");
+        $stmt = $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "usulan_bantuan WHERE status = 'disetujui'");
         $approvedUsulan = $stmt->fetchColumn();
-        $stmt = $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "usulan_bantuan WHERE status = 'rejected'");
+        $stmt = $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "usulan_bantuan WHERE status = 'ditolak'");
         $rejectedUsulan = $stmt->fetchColumn();
+    } catch (Exception $e) {
+    }
+
+    // Category-specific stats (Dasar, Usulan, Penerima)
+    $catStats = [];
+    try {
+        $categories = [
+            'Dasar' => '1=1',
+            'Usulan' => 'nik IN (SELECT nik FROM ' . DB_PREFIX . 'usulan_bantuan)',
+            'Penerima' => 'nik IN (SELECT nik FROM ' . DB_PREFIX . "usulan_bantuan WHERE status IN ('disetujui', 'selesai'))"
+        ];
+        foreach ($categories as $label => $cond) {
+            $catStats[$label] = [
+                'total' => $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "penduduk WHERE $cond")->fetchColumn() ?: 0,
+                'L' => $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "penduduk WHERE $cond AND jenis_kelamin = 'L'")->fetchColumn() ?: 0,
+                'P' => $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "penduduk WHERE $cond AND jenis_kelamin = 'P'")->fetchColumn() ?: 0,
+            ];
+        }
     } catch (Exception $e) {
     }
 } catch (Exception $e) {
@@ -87,11 +110,25 @@ include __DIR__ . '/layout_header.php';
 <div class="row g-4 mb-4">
     <div class="col-md-3">
         <div class="card stat-card h-100 p-4">
-            <div class="stat-icon bg-primary">
-                <i class="fas fa-users"></i>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="stat-icon bg-primary mb-0">
+                    <i class="fas fa-users"></i>
+                </div>
+                <div class="text-end">
+                    <h3 class="fw-bold mb-0"><?php echo number_format($totalPenduduk); ?></h3>
+                    <div class="text-muted small">Total Penduduk</div>
+                </div>
             </div>
-            <h3 class="fw-bold mb-1"><?php echo number_format($totalPenduduk); ?></h3>
-            <div class="text-muted">Total Penduduk</div>
+            <div class="mt-2 pt-2 border-top">
+                <div class="d-flex justify-content-between mb-1">
+                    <span class="small text-muted"><i class="fas fa-male me-1 text-primary"></i> Laki-laki</span>
+                    <span class="small fw-bold"><?php echo number_format($totalLaki); ?></span>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span class="small text-muted"><i class="fas fa-female me-1 text-danger"></i> Perempuan</span>
+                    <span class="small fw-bold"><?php echo number_format($totalPerempuan); ?></span>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -141,7 +178,63 @@ include __DIR__ . '/layout_header.php';
         </div>
     </div>
     <?php endif; ?>
+
+<!-- Population Category Breakdown -->
+<div class="row g-4 mb-4">
+    <div class="col-md-12">
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 fw-bold text-dark"><i class="fas fa-chart-pie me-2 text-primary"></i> Ringkasan Demografi Penduduk</h5>
+                <a href="?page=penduduk" class="btn btn-sm btn-outline-primary rounded-pill">Lihat Semua</a>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <?php
+                    $colors = ['primary', 'info', 'success'];
+                    $i = 0;
+                    foreach ($catStats as $label => $data):
+                        $color = $colors[$i++];
+                        ?>
+                    <div class="col-md-4">
+                        <div class="p-3 bg-light rounded-4 border-start border-4 border-<?php echo $color; ?>">
+                            <h6 class="fw-bold mb-3">Penduduk <?php echo $label; ?></h6>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="small text-muted">Total</span>
+                                <span class="badge bg-<?php echo $color; ?> rounded-pill px-3"><?php echo number_format($data['total']); ?></span>
+                            </div>
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <div class="d-flex align-items-center">
+                                        <div class="p-2 bg-white rounded-circle me-2 shadow-sm text-primary" style="width: 35px; height: 35px; display: flex; align-items: center; justify-content: center;">
+                                            <i class="fas fa-male"></i>
+                                        </div>
+                                        <div>
+                                            <div class="small fw-bold"><?php echo number_format($data['L']); ?></div>
+                                            <div class="x-small text-muted">Laki-laki</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="d-flex align-items-center">
+                                        <div class="p-2 bg-white rounded-circle me-2 shadow-sm text-danger" style="width: 35px; height: 35px; display: flex; align-items: center; justify-content: center;">
+                                            <i class="fas fa-female"></i>
+                                        </div>
+                                        <div>
+                                            <div class="small fw-bold"><?php echo number_format($data['P']); ?></div>
+                                            <div class="x-small text-muted">Perempuan</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
+<style>.x-small { font-size: 0.7rem; }</style>
 
 <!-- Mobile App Download -->
 <div class="row mb-4 animate__animated animate__fadeInUp">

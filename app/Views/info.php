@@ -3,6 +3,29 @@
 // Fetch Desa Info for Map
 $stmt = $pdo->query('SELECT * FROM ' . DB_PREFIX . 'desa_info LIMIT 1');
 $desa = $stmt->fetch(PDO::FETCH_ASSOC);
+
+// Fetch Population Stats
+$totalPenduduk = $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'penduduk')->fetchColumn();
+$totalLaki = $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "penduduk WHERE jenis_kelamin = 'L'")->fetchColumn();
+$totalPerempuan = $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "penduduk WHERE jenis_kelamin = 'P'")->fetchColumn();
+
+// Fetch Category Stats
+$catStats = [];
+try {
+    $categories = [
+        'Dasar (Umum)' => '1=1',
+        'Usulan Bantuan' => 'nik IN (SELECT nik FROM ' . DB_PREFIX . 'usulan_bantuan)',
+        'Penerima Bantuan' => 'nik IN (SELECT nik FROM ' . DB_PREFIX . "usulan_bantuan WHERE status IN ('disetujui', 'selesai'))"
+    ];
+    foreach ($categories as $label => $cond) {
+        $catStats[$label] = [
+            'total' => $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "penduduk WHERE $cond")->fetchColumn() ?: 0,
+            'L' => $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "penduduk WHERE $cond AND jenis_kelamin = 'L'")->fetchColumn() ?: 0,
+            'P' => $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "penduduk WHERE $cond AND jenis_kelamin = 'P'")->fetchColumn() ?: 0,
+        ];
+    }
+} catch (Exception $e) {
+}
 ?>
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -75,6 +98,76 @@ $desa = $stmt->fetch(PDO::FETCH_ASSOC);
                     </div>
                 <?php endif; ?>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- Population Summary Section -->
+<div class="row mt-5 animate__animated animate__fadeInUp" style="animation-delay: 0.2s;">
+    <div class="col-md-12 mb-4 text-center">
+        <h3 class="fw-bold text-dark mb-1">Data Kependudukan Desa</h3>
+        <p class="text-muted">Ringkasan demografi penduduk Desa <?php echo htmlspecialchars($desa['nama_desa'] ?? ''); ?> berdasarkan sistem.</p>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4 p-4 info-card text-center h-100" style="background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);">
+            <div class="stats-icon bg-primary text-white mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center" style="width: 70px; height: 70px; font-size: 1.8rem; box-shadow: 0 10px 20px rgba(13, 110, 253, 0.2);">
+                <i class="fas fa-users"></i>
+            </div>
+            <h2 class="fw-bold mb-1"><?php echo number_format($totalPenduduk); ?></h2>
+            <div class="text-uppercase small fw-bold text-muted letter-spacing-1">Total Penduduk</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4 p-4 info-card text-center h-100" style="background: linear-gradient(135deg, #e0f2f1 0%, #80cbc4 100%);">
+            <div class="stats-icon bg-success text-white mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center" style="width: 70px; height: 70px; font-size: 1.8rem; box-shadow: 0 10px 20px rgba(25, 135, 84, 0.2);">
+                <i class="fas fa-male"></i>
+            </div>
+            <h2 class="fw-bold mb-1"><?php echo number_format($totalLaki); ?></h2>
+            <div class="text-uppercase small fw-bold text-muted letter-spacing-1">Laki-laki</div>
+            <div class="small text-dark opacity-50"><?php echo $totalPenduduk > 0 ? round(($totalLaki / $totalPenduduk) * 100, 1) : 0; ?>% dari total</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4 p-4 info-card text-center h-100" style="background: linear-gradient(135deg, #fce4ec 0%, #f48fb1 100%);">
+            <div class="stats-icon bg-danger text-white mx-auto mb-3 rounded-circle d-flex align-items-center justify-content-center" style="width: 70px; height: 70px; font-size: 1.8rem; box-shadow: 0 10px 20px rgba(220, 53, 69, 0.2);">
+                <i class="fas fa-female"></i>
+            </div>
+            <h2 class="fw-bold mb-1"><?php echo number_format($totalPerempuan); ?></h2>
+            <div class="text-uppercase small fw-bold text-muted letter-spacing-1">Perempuan</div>
+            <div class="small text-dark opacity-50"><?php echo $totalPenduduk > 0 ? round(($totalPerempuan / $totalPenduduk) * 100, 1) : 0; ?>% dari total</div>
+        </div>
+    </div>
+</div>
+
+<!-- Detailed Category Breakdown Section -->
+<div class="row mt-4 animate__animated animate__fadeInUp" style="animation-delay: 0.3s;">
+    <div class="col-md-12">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden mt-2">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-dark text-white text-center">
+                        <tr>
+                            <th class="py-3 ps-4 text-start">Kategori Data</th>
+                            <th class="py-3">Laki-laki (L)</th>
+                            <th class="py-3">Perempuan (P)</th>
+                            <th class="py-3 pe-4">Total Keseluruhan</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($catStats as $label => $data): ?>
+                        <tr>
+                            <td class="ps-4 fw-bold text-dark py-3"><i class="fas fa-circle text-primary me-2 shadow-sm" style="font-size: 8px;"></i> <?php echo $label; ?></td>
+                            <td class="text-center text-primary fw-medium"><?php echo number_format($data['L']); ?> Jiwa</td>
+                            <td class="text-center text-danger fw-medium"><?php echo number_format($data['P']); ?> Jiwa</td>
+                            <td class="text-center pe-4 font-monospace fw-bold h5 mb-0 text-success"><?php echo number_format($data['total']); ?></td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="text-center mt-3 text-muted small italic">
+            <i class="fas fa-history me-1"></i> Data diupdate secara berkala sesuai perkembangan administrasi desa.
         </div>
     </div>
 </div>

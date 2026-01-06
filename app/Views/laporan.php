@@ -13,7 +13,7 @@
             <div class="card-body p-4 text-center">
                 <i class="fas fa-file-excel fa-3x text-success mb-3"></i>
                 <h5 class="fw-bold">Export Data Usulan</h5>
-                <p class="text-muted small">Unduh semua data usulan bantuan dalam format Excel (.csv).</p>
+                <p class="text-muted small">Unduh semua data usulan bantuan dalam format Excel (.xls).</p>
                 <a href="?page=bantuan&action=export" class="btn btn-outline-success rounded-pill px-4">Download Excel</a>
             </div>
         </div>

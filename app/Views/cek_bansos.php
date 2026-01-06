@@ -1,5 +1,10 @@
 <?php
 // app/Views/cek_bansos.php
+// Replica of Kemensos Cek Bansos Website
+
+// 1. Fetch Village Info for Automated Location
+$stmt = $pdo->query('SELECT * FROM ' . DB_PREFIX . 'desa_info LIMIT 1');
+$desa = $stmt->fetch(PDO::FETCH_ASSOC);
 
 // Handle Search
 $result = null;
@@ -11,29 +16,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $captcha = $_POST['captcha'] ?? '';
 
     // Validate Captcha
-    if (!isset($_SESSION['captcha_text']) || $captcha !== $_SESSION['captcha_text']) {
+    if (!isset($_SESSION['captcha_text']) || strtolower($captcha) !== strtolower($_SESSION['captcha_text'])) {
         $error = 'Kode Captcha Salah/Kadaluarsa. Silakan coba lagi.';
     } elseif (empty($nama)) {
-        $error = 'Nama Lengkap harus diisi.';
+        $error = 'Nama Penerima Manfaat harus diisi.';
     } else {
         $search_performed = true;
 
-        // Search Logic: Look for Approved Proposals or Resident Data with specific attributes
-        // We will look in 'usulan_bantuan' for 'disetujui' status.
         try {
+            // Search in usulan_bantuan and penduduk
             $stmt = $pdo->prepare('
-                SELECT u.*, d.nama_desa, d.kecamatan, d.kabupaten, d.provinsi 
+                SELECT u.*, p.tanggal_lahir, p.jenis_kelamin 
                 FROM ' . DB_PREFIX . 'usulan_bantuan u
-                JOIN ' . DB_PREFIX . "desa_info d ON d.id = 1
-                WHERE u.nama_lengkap LIKE ? AND u.status = 'disetujui'
+                LEFT JOIN ' . DB_PREFIX . "penduduk p ON u.nik = p.nik
+                WHERE u.nama_lengkap LIKE ? AND u.status IN ('disetujui', 'selesai')
                 ORDER BY u.tanggal_usulan DESC
             ");
             $stmt->execute(['%' . $nama . '%']);
             $result = $stmt->fetchAll(PDO::FETCH_ASSOC);
         } catch (PDOException $e) {
-            $error = 'Terjadi kesalahan sistem.';
+            $error = 'Terjadi kesalahan sistem: ' . $e->getMessage();
         }
     }
+}
+
+// Function to calculate age
+function calculateAge($birthday)
+{
+    if (!$birthday)
+        return '-';
+    $birthDate = new DateTime($birthday);
+    $today = new DateTime('today');
+    return $birthDate->diff($today)->y;
 }
 ?>
 <!DOCTYPE html>
@@ -41,172 +55,240 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cek Bansos - SI-BANDES</title>
+    <title>Cek Bansos - Kementerian Sosial RI Replica</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
     <style>
-        body {
-            background: #f0f2f5;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
+        :root {
+            --kemensos-blue: #004d99;
+            --kemensos-red: #cc0000;
+            --kemensos-grey: #f8f9fa;
         }
-        .header-brand {
-            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+        body { background-color: #e9ecef; font-family: Arial, sans-serif; }
+        
+        .top-navbar {
+            background-color: var(--kemensos-blue);
+            border-bottom: 4px solid var(--kemensos-red);
+            padding: 10px 0;
             color: white;
-            padding: 1.5rem 0;
-            margin-bottom: 2rem;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
         }
-        .search-card {
+        
+        .main-container { max-width: 900px; margin-top: -30px; position: relative; z-index: 10; }
+        
+        .hero-banner {
+            background: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url('https://cekbansos.kemensos.go.id/static/media/bg_main.8732e652.png');
+            background-size: cover;
+            height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            text-align: center;
+        }
+
+        .search-box {
             background: white;
-            border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
-            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            overflow: hidden;
         }
-        .result-card {
-            border-left: 5px solid #198754;
-            transition: all 0.3s ease;
+        
+        .box-header {
+            background-color: #eee;
+            padding: 15px 20px;
+            border-bottom: 1px solid #ddd;
+            font-weight: bold;
+            color: #333;
+            text-transform: uppercase;
+            font-size: 0.9rem;
         }
-        .result-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+
+        .form-label { font-size: 0.8rem; font-weight: bold; color: #555; }
+        .form-select, .form-control { border-radius: 4px; border: 1px solid #ccc; background-color: #fafafa; }
+        .form-select:disabled { background-color: #e9ecef; }
+        
+        .btn-search {
+            background-color: var(--kemensos-blue);
+            border: none;
+            color: white;
+            font-weight: bold;
+            padding: 10px;
+            width: 100%;
+            border-radius: 4px;
+            text-transform: uppercase;
         }
-        .form-control:focus {
-            border-color: #2a5298;
-            box-shadow: 0 0 0 0.25rem rgba(42, 82, 152, 0.25);
+        .btn-search:hover { background-color: #003366; color: white; }
+
+        .captcha-box { border: 1px solid #ced4da; border-radius: 4px; padding: 5px; }
+
+        .result-table {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            margin-top: 20px;
         }
+        .table thead { background-color: var(--kemensos-blue); color: white; }
+        .table th { font-weight: normal; font-size: 0.85rem; }
+        .table td { font-size: 0.85rem; }
+        
+        .status-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        .text-blue { color: var(--kemensos-blue); }
+        .text-red { color: var(--kemensos-red); }
     </style>
 </head>
 <body>
 
-    <!-- Header -->
-    <div class="header-brand">
+    <!-- Top Nav -->
+    <nav class="top-navbar shadow-sm">
         <div class="container d-flex justify-content-between align-items-center">
             <div class="d-flex align-items-center">
-                <i class="fas fa-hands-helping fa-2x me-3"></i>
-                <div>
-                    <h4 class="mb-0 fw-bold">SI-BANDES</h4>
-                    <small class="opacity-75">Sistem Informasi Bantuan Sosial Desa</small>
+                <img src="https://cekbansos.kemensos.go.id/static/media/logo_kemensos.86644f6f.png" height="40" class="me-3" alt="Logo">
+                <div class="lh-1">
+                    <div class="fw-bold h5 mb-0">CEK BANSOS</div>
+                    <small>Republik Indonesia</small>
                 </div>
             </div>
-            <div class="d-flex gap-2">
-                <a href="index.php" class="btn btn-outline-light btn-sm rounded-pill px-3">
-                    <i class="fas fa-arrow-left me-2"></i> Kembali
-                </a>
-                <a href="?page=login" class="btn btn-light btn-sm rounded-pill px-3 text-primary">
-                    <i class="fas fa-sign-in-alt me-2"></i> Login
-                </a>
+            <div>
+                <a href="index.php" class="btn btn-sm btn-outline-light rounded-pill px-3">BERANDA</a>
             </div>
+        </div>
+    </nav>
+
+    <!-- Hero -->
+    <div class="hero-banner">
+        <div>
+            <h1 class="fw-bold">Pencarian Data PM (Penerima Manfaat) Bansos</h1>
+            <p>Sistem pencarian data terpadu kesejahteraan sosial</p>
         </div>
     </div>
 
-    <!-- Main Content -->
-    <div class="container mb-5 flex-grow-1">
-        <div class="row justify-content-center">
-            <div class="col-lg-8">
-                
-                <!-- Title -->
-                <div class="text-center mb-4">
-                    <h2 class="fw-bold text-dark">Pencarian Data Penerima Manfaat Bansos</h2>
-                    <p class="text-muted">Masukkan Nama Lengkap sesuai KTP untuk mengecek status bantuan.</p>
+    <!-- Main Container -->
+    <div class="container main-container pb-5">
+        <div class="search-box">
+            <div class="box-header">WILAYAH PM (PENERIMA MANFAAT)</div>
+            <form method="POST">
+                <div class="p-4">
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label class="form-label">PROVINSI</label>
+                            <select class="form-select" disabled>
+                                <option><?php echo strtoupper($desa['provinsi'] ?? '-'); ?></option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">KABUPATEN/KOTA</label>
+                            <select class="form-select" disabled>
+                                <option><?php echo strtoupper($desa['kabupaten'] ?? '-'); ?></option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">KECAMATAN</label>
+                            <select class="form-select" disabled>
+                                <option><?php echo strtoupper($desa['kecamatan'] ?? '-'); ?></option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">DESA</label>
+                            <select class="form-select" disabled>
+                                <option><?php echo strtoupper($desa['nama_desa'] ?? '-'); ?></option>
+                            </select>
+                        </div>
+                    </div>
                 </div>
 
-                <!-- Search Form -->
-                <div class="search-card mb-4 animate__animated animate__fadeInDown">
-                    <form method="POST">
-                        <div class="row g-3">
-                            <div class="col-12">
-                                <label class="form-label fw-bold small text-uppercase text-secondary">Nama PM (Penerima Manfaat)</label>
-                                <input type="text" name="nama" class="form-control form-control-lg" placeholder="Contoh: Budi Santoso" value="<?php echo htmlspecialchars($_POST['nama'] ?? ''); ?>" required>
-                            </div>
-                            
-                            <div class="col-md-8">
-                                <label class="form-label fw-bold small text-uppercase text-secondary">Kode Captcha</label>
-                                <div class="input-group">
-                                    <span class="input-group-text p-0 border-0 bg-transparent pe-2">
-                                       <img src="?page=captcha" alt="Captcha" class="rounded border" style="height: 48px;">
-                                    </span>
-                                    <input type="text" name="captcha" class="form-control form-control-lg" placeholder="Masukkan 6 digit huruf" maxlength="6" required autocomplete="off">
+                <div class="box-header" style="border-top: 1px solid #ddd;">NAMA PM (PENERIMA MANFAAT)</div>
+                <div class="p-4">
+                    <div class="row g-4 d-flex align-items-end">
+                        <div class="col-md-12">
+                            <label class="form-label text-red">NAMA SESUAI KTP</label>
+                            <input type="text" name="nama" class="form-control" placeholder="Masukan Nama Penerima" value="<?php echo htmlspecialchars($_POST['nama'] ?? ''); ?>" required>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label class="form-label text-blue">HURUF KODE (CAPTCHA)</label>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="captcha-box bg-white">
+                                    <img src="?page=captcha" alt="Captcha" style="height: 40px;">
                                 </div>
-                            </div>
-
-                            <div class="col-md-4 d-flex align-items-end">
-                                <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold">
-                                    <i class="fas fa-search me-2"></i> CARI DATA
-                                </button>
+                                <input type="text" name="captcha" class="form-control" placeholder="Ketik huruf di atas" maxlength="6" required autocomplete="off">
                             </div>
                         </div>
-                    </form>
-                    
+
+                        <div class="col-md-6">
+                            <button type="submit" class="btn btn-search">
+                                <i class="fas fa-search me-2"></i> CARI DATA
+                            </button>
+                        </div>
+                    </div>
+
                     <?php if ($error): ?>
-                        <div class="alert alert-danger mt-3 mb-0 rounded-3">
-                            <i class="fas fa-exclamation-triangle me-2"></i> <?php echo $error; ?>
+                        <div class="alert alert-danger mt-3 small py-2">
+                            <i class="fas fa-exclamation-circle me-1"></i> <?php echo $error; ?>
                         </div>
                     <?php endif; ?>
                 </div>
+            </form>
+        </div>
 
-                <!-- Results -->
-                <?php if ($search_performed && !$error): ?>
-                    <div class="animate__animated animate__fadeInUp">
-                        <h5 class="fw-bold mb-3"><i class="fas fa-list-ul me-2"></i> Hasil Pencarian</h5>
-                        
-                        <?php if (empty($result)): ?>
-                            <div class="alert alert-warning text-center py-4 rounded-3">
-                                <i class="fas fa-search-minus fa-3x mb-3 text-warning"></i>
-                                <h5>Data Tidak Ditemukan</h5>
-                                <p class="mb-0">Maaf, tidak ditemukan data penerima bantuan dengan nama <b>"<?php echo htmlspecialchars($nama); ?>"</b> di sistem kami.</p>
-                            </div>
-                        <?php else: ?>
-                            <div class="alert alert-success d-flex align-items-center mb-4">
-                                <i class="fas fa-check-circle fa-2x me-3"></i>
-                                <div>
-                                    <strong>Ditemukan <?php echo count($result); ?> Data Penerima</strong>
-                                    <div class="small">Data valid per <?php echo date('d F Y'); ?></div>
-                                </div>
-                            </div>
-
-                            <?php foreach ($result as $row): ?>
-                                <div class="card result-card mb-3 shadow-sm">
-                                    <div class="card-body p-4">
-                                        <div class="row align-items-center">
-                                            <div class="col-md-8">
-                                                <h4 class="fw-bold text-dark mb-1"><?php echo htmlspecialchars($row['nama_lengkap']); ?></h4>
-                                                <div class="text-muted mb-2">
-                                                    <i class="fas fa-map-marker-alt me-1 text-danger"></i> 
-                                                    <?php echo htmlspecialchars($row['alamat_lengkap']); ?>
-                                                </div>
-                                                <div class="d-flex gap-2">
-                                                    <span class="badge bg-primary rounded-pill px-3">
-                                                        <?php echo ucfirst(str_replace('_', ' ', $row['kategori_bantuan'])); ?>
-                                                    </span>
-                                                    <span class="badge bg-light text-dark border rounded-pill px-3">
-                                                        <i class="fas fa-calendar-alt me-1"></i> <?php echo date('M Y', strtotime($row['tanggal_usulan'])); ?>
-                                                    </span>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-4 text-end mt-3 mt-md-0">
-                                                <div class="p-2 bg-success bg-opacity-10 rounded text-success fw-bold border border-success border-opacity-25">
-                                                    STATUS: <?php echo strtoupper($row['status']); ?>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
+        <!-- Result Section -->
+        <?php if ($search_performed && !$error): ?>
+            <div class="result-table animate__animated animate__fadeIn">
+                <div class="box-header text-blue"><i class="fas fa-info-circle me-2"></i> HASIL PENCARIAN</div>
+                
+                <?php if (empty($result)): ?>
+                    <div class="p-5 text-center text-muted">
+                        <i class="fas fa-folder-open fa-3x mb-3 opacity-25"></i>
+                        <p>TIDAK DITEMUKAN PESERTA PM (PENERIMA MANFAAT)</p>
+                        <small>Pastikan nama yang diinput sesuai dengan data di KTP.</small>
+                    </div>
+                <?php else: ?>
+                    <div class="table-responsive p-3">
+                        <table class="table table-bordered table-hover align-middle mb-0">
+                            <thead>
+                                <tr class="text-center">
+                                    <th>Provinsi</th>
+                                    <th>Kabupaten</th>
+                                    <th>Kecamatan</th>
+                                    <th>Desa</th>
+                                    <th>Nama PM</th>
+                                    <th>Umur</th>
+                                    <th>Bantuan</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($result as $row): ?>
+                                    <tr>
+                                        <td><?php echo strtoupper($desa['provinsi'] ?? '-'); ?></td>
+                                        <td><?php echo strtoupper($desa['kabupaten'] ?? '-'); ?></td>
+                                        <td><?php echo strtoupper($desa['kecamatan'] ?? '-'); ?></td>
+                                        <td><?php echo strtoupper($desa['nama_desa'] ?? '-'); ?></td>
+                                        <td class="fw-bold"><?php echo htmlspecialchars($row['nama_lengkap']); ?></td>
+                                        <td class="text-center"><?php echo calculateAge($row['tanggal_lahir']); ?></td>
+                                        <td><span class="status-badge bg-primary text-white"><?php echo strtoupper(str_replace('_', ' ', $row['kategori_bantuan'])); ?></span></td>
+                                        <td class="text-center"><span class="status-badge bg-success text-white">PENERIMA</span></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="p-3 pt-0 text-muted small">
+                         <i class="fas fa-history me-1"></i> Data diperbaharui per tanggal <?php echo date('d/m/Y'); ?>.
                     </div>
                 <?php endif; ?>
-
             </div>
-        </div>
+        <?php endif; ?>
     </div>
 
-    <!-- Footer -->
-    <footer class="bg-white py-4 mt-auto border-top">
-        <div class="container text-center text-muted">
-            <small>&copy; <?php echo date('Y'); ?> SI-BANDES - Sistem Bansos Desa. All Rights Reserved.</small>
-        </div>
+    <footer class="text-center text-muted py-4 small">
+        Copyright © <?php echo date('Y'); ?> Kementerian Sosial Republik Indonesia
     </footer>
 
 </body>

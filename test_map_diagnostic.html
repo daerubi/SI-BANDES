@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Map Diagnostic Test - SI-BANDES</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body {
+            padding: 20px;
+            background: #f5f5f5;
+        }
+
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .log-area {
+            background: #000;
+            color: #0f0;
+            font-family: monospace;
+            padding: 15px;
+            border-radius: 5px;
+            height: 300px;
+            overflow-y: auto;
+            font-size: 12px;
+        }
+
+        .status-ok {
+            color: #28a745;
+        }
+
+        .status-error {
+            color: #dc3545;
+        }
+
+        .status-warning {
+            color: #ffc107;
+        }
+
+        #map-test {
+            height: 400px;
+            width: 100%;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1 class="mb-4"><i class="fas fa-map-marked-alt"></i> SI-BANDES - Map Diagnostic Tool</h1>
+
+        <!-- System Check -->
+        <div class="test-section">
+            <h3><i class="fas fa-check-circle"></i> System Checks</h3>
+            <div id="system-checks">
+                <p>Loading checks...</p>
+            </div>
+        </div>
+
+        <!-- Console Log -->
+        <div class="test-section">
+            <h3><i class="fas fa-terminal"></i> Console Log</h3>
+            <div id="console-log" class="log-area">
+                <div>[DIAGNOSTIC] Starting diagnostic tests...</div>
+            </div>
+        </div>
+
+        <!-- Map Test -->
+        <div class="test-section">
+            <h3><i class="fas fa-map"></i> Map Test</h3>
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle"></i> Klik pada peta untuk test marker. Koordinat akan muncul di bawah.
+            </div>
+            <div class="mb-3">
+                <button class="btn btn-primary" onclick="testGPS()">
+                    <i class="fas fa-crosshairs"></i> Test GPS Location
+                </button>
+                <button class="btn btn-success" onclick="clearMarkers()">
+                    <i class="fas fa-trash"></i> Clear Markers
+                </button>
+            </div>
+            <div id="map-test"></div>
+            <div class="mt-3">
+                <strong>Coordinates:</strong>
+                <div class="row">
+                    <div class="col-md-6">
+                        <label>Latitude:</label>
+                        <input type="text" id="test-lat" class="form-control" readonly>
+                    </div>
+                    <div class="col-md-6">
+                        <label>Longitude:</label>
+                        <input type="text" id="test-lng" class="form-control" readonly>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Summernote Test -->
+        <div class="test-section">
+            <h3><i class="fas fa-edit"></i> Summernote Editor Test</h3>
+            <textarea id="summernote-test"></textarea>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.js"></script>
+
+    <script>
+        const logArea = document.getElementById('console-log');
+        let testMap, testMarker;
+
+        function log(message, type = 'info') {
+            const colors = { info: '#0f0', error: '#f00', warning: '#fa0', success: '#0ff' };
+            const color = colors[type] || '#0f0';
+            const timestamp = new Date().toLocaleTimeString();
+            logArea.innerHTML += `<div style="color: ${color}">[${timestamp}] ${message}</div>`;
+            logArea.scrollTop = logArea.scrollHeight;
+            console.log(message);
+        }
+
+        // System Checks
+        function runSystemChecks() {
+            const checksDiv = document.getElementById('system-checks');
+            let html = '<table class="table table-sm">';
+
+            const checks = [
+                { name: 'jQuery', check: typeof jQuery !== 'undefined', critical: true },
+                { name: 'Bootstrap JS', check: typeof bootstrap !== 'undefined', critical: true },
+                { name: 'Leaflet', check: typeof L !== 'undefined', critical: true },
+                { name: 'Summernote', check: typeof $.summernote !== 'undefined', critical: true },
+                { name: 'Geolocation API', check: 'geolocation' in navigator, critical: false },
+                { name: 'HTTPS/Localhost', check: location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1', critical: false }
+            ];
+
+            checks.forEach(check => {
+                const status = check.check ? 'OK' : 'FAILED';
+                const statusClass = check.check ? 'status-ok' : (check.critical ? 'status-error' : 'status-warning');
+                const icon = check.check ? 'fa-check-circle' : 'fa-times-circle';
+
+                html += `<tr>
+                    <td><i class="fas ${icon} ${statusClass}"></i> ${check.name}</td>
+                    <td class="${statusClass}">${status}</td>
+                </tr>`;
+
+                log(`[CHECK] ${check.name}: ${status}`, check.check ? 'success' : 'error');
+            });
+
+            html += '</table>';
+            checksDiv.innerHTML = html;
+        }
+
+        // Initialize Map
+        function initMap() {
+            log('[MAP] Initializing map...');
+            try {
+                // Fix Leaflet icon paths
+                delete L.Icon.Default.prototype._getIconUrl;
+                L.Icon.Default.mergeOptions({
+                    iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+                    iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+                    shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+                });
+
+                testMap = L.map('map-test').setView([-6.2088, 106.8456], 13);
+
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap contributors',
+                    maxZoom: 19
+                }).addTo(testMap);
+
+                testMap.on('click', function (e) {
+                    updateCoords(e.latlng.lat, e.latlng.lng);
+                    log(`[MAP] Clicked at: ${e.latlng.lat}, ${e.latlng.lng}`, 'success');
+                });
+
+                log('[MAP] Map initialized successfully!', 'success');
+            } catch (e) {
+                log('[MAP] ERROR: ' + e.message, 'error');
+            }
+        }
+
+        function updateCoords(lat, lng) {
+            document.getElementById('test-lat').value = lat.toFixed(7);
+            document.getElementById('test-lng').value = lng.toFixed(7);
+
+            if (testMarker) {
+                testMarker.setLatLng([lat, lng]);
+            } else {
+                testMarker = L.marker([lat, lng], { draggable: true }).addTo(testMap);
+                testMarker.on('dragend', function (e) {
+                    const pos = testMarker.getLatLng();
+                    updateCoords(pos.lat, pos.lng);
+                });
+            }
+            testMap.setView([lat, lng], 17);
+        }
+
+        function clearMarkers() {
+            if (testMarker) {
+                testMap.removeLayer(testMarker);
+                testMarker = null;
+            }
+            document.getElementById('test-lat').value = '';
+            document.getElementById('test-lng').value = '';
+            log('[MAP] Markers cleared', 'info');
+        }
+
+        function testGPS() {
+            log('[GPS] Requesting location...', 'info');
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    function (pos) {
+                        log(`[GPS] SUCCESS: ${pos.coords.latitude}, ${pos.coords.longitude}`, 'success');
+                        log(`[GPS] Accuracy: ${pos.coords.accuracy}m`, 'info');
+                        updateCoords(pos.coords.latitude, pos.coords.longitude);
+                    },
+                    function (err) {
+                        log(`[GPS] ERROR (Code ${err.code}): ${err.message}`, 'error');
+                        alert('GPS Error:\n\n' + err.message + '\n\nCode: ' + err.code + '\n\nPastikan:\n1. Anda memberikan izin lokasi\n2. GPS aktif\n3. Menggunakan HTTPS atau localhost');
+                    },
+                    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+                );
+            } else {
+                log('[GPS] ERROR: Geolocation not supported', 'error');
+                alert('Browser tidak mendukung Geolocation!');
+            }
+        }
+
+        // Initialize Summernote
+        function initSummernote() {
+            log('[EDITOR] Initializing Summernote...');
+            try {
+                $('#summernote-test').summernote({
+                    placeholder: 'Test editor here...',
+                    height: 200,
+                    toolbar: [
+                        ['style', ['style']],
+                        ['font', ['bold', 'underline', 'clear']],
+                        ['para', ['ul', 'ol']],
+                        ['insert', ['link']]
+                    ]
+                });
+                log('[EDITOR] Summernote initialized!', 'success');
+            } catch (e) {
+                log('[EDITOR] ERROR: ' + e.message, 'error');
+            }
+        }
+
+        // Run all tests
+        $(document).ready(function () {
+            log('[DIAGNOSTIC] Document ready');
+            runSystemChecks();
+
+            setTimeout(function () {
+                initMap();
+                initSummernote();
+                log('[DIAGNOSTIC] All tests completed!', 'success');
+            }, 500);
+        });
+    </script>
+</body>
+
+</html>

@@ -101,9 +101,11 @@ try {
         exit;
     }
 
-    // 3. Check for existing proposal with same NIK, Name, and KK (Duplicate Check)
-    $checkStmt = $pdo->prepare('SELECT id FROM ' . DB_PREFIX . 'usulan_bantuan WHERE nik = ? AND nama_lengkap = ? AND no_kk = ? LIMIT 1');
-    $checkStmt->execute([$nik, $namaLengkap, $noKk]);
+    // 3. Duplicate Check: Block if there is an existing proposal for (NIK, KK, Name) that is NOT 'ditolak' or 'selesai' (active or approved)
+    // Actually, user requested strict unique proposal based on nama, nik, kk.
+    // We will block if ANY proposal is currently being processed or approved.
+    $checkStmt = $pdo->prepare('SELECT id FROM ' . DB_PREFIX . "usulan_bantuan WHERE nik = ? AND no_kk = ? AND nama_lengkap = ? AND status IN ('pending', 'disetujui') LIMIT 1");
+    $checkStmt->execute([$nik, $noKk, $namaLengkap]);
     if ($checkStmt->fetch()) {
         header('Location: ?page=usulan&error=duplicate');
         exit;

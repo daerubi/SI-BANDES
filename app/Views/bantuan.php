@@ -4,17 +4,12 @@
 
 // 1. Handle Export Action
 // 1. Handle Export Action (XLS via HTML Table for Excel Compatibility)
-// 1. Handle Export Action (CSV with BOM for Excel)
 if (isset($_GET['action']) && $_GET['action'] === 'export') {
-    ob_end_clean();  // Clean buffer
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="data_usulan_' . date('Y-m-d') . '.csv"');
+    ob_end_clean();
+    header('Content-Type: application/vnd.ms-excel');
+    header('Content-Disposition: attachment; filename="data_usulan_' . date('Y-m-d') . '.xls"');
     header('Pragma: no-cache');
     header('Expires: 0');
-
-    $output = fopen('php://output', 'w');
-    // Add BOM for Excel UTF-8 recognition
-    fprintf($output, chr(0xEF) . chr(0xBB) . chr(0xBF));
 
     $filterKategori = $_GET['kategori'] ?? '';
     $whereHtml = '';
@@ -26,20 +21,74 @@ if (isset($_GET['action']) && $_GET['action'] === 'export') {
 
     $stmt = $pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'usulan_bantuan ' . $whereHtml . ' ORDER BY tanggal_usulan DESC');
     $stmt->execute($params);
-    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-        fputcsv($output, [
-            $row['kode_usulan'],
-            $row['tanggal_usulan'],
-            $row['nama_lengkap'],
-            "'" . $row['nik'],  // Force text for Excel
-            "'" . $row['no_kk'],
-            $row['kategori_bantuan'],
-            $row['status'],
-            str_replace(["\r", "\n"], ' ', $row['alamat_lengkap']),
-            str_replace(["\r", "\n"], ' ', $row['deskripsi_kebutuhan'])
-        ], ';');  // Explicitly use semicolon
+    $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $total = count($data);
+
+    echo '
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+        <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+        <style>
+            .header-title { font-size: 16pt; font-weight: bold; text-align: center; }
+            table { border-collapse: collapse; width: 100%; }
+            th { background-color: #f2f2f2; border: 0.5pt solid #000; padding: 5px; font-weight: bold; }
+            td { border: 0.5pt solid #000; padding: 5px; vertical-align: top; }
+            .footer-row { background-color: #eee; font-weight: bold; }
+        </style>
+    </head>
+    <body>
+        <div class="header-title">LAPORAN DATA USULAN BANTUAN SOSIAL</div>
+        <div style="text-align: center; margin-bottom: 10px;">
+            Kategori: ' . (!empty($filterKategori) ? ucfirst(str_replace('_', ' ', $filterKategori)) : 'Semua Kategori') . ' | 
+            Tanggal Cetak: ' . date('d-m-Y H:i') . '
+        </div>
+        <br>
+        <table>
+            <thead>
+                <tr>
+                    <th>No</th>
+                    <th>Kode Usulan</th>
+                    <th>Tanggal</th>
+                    <th>Nama Lengkap</th>
+                    <th>NIK</th>
+                    <th>No KK</th>
+                    <th>Kategori Bantuan</th>
+                    <th>Status</th>
+                    <th>Alamat Lengkap</th>
+                    <th>Deskripsi Kebutuhan</th>
+                </tr>
+            </thead>
+            <tbody>';
+
+    $i = 1;
+    foreach ($data as $row) {
+        echo '<tr>
+                <td style="text-align: center;">' . $i++ . '</td>
+                <td>' . $row['kode_usulan'] . '</td>
+                <td>' . date('d-m-Y', strtotime($row['tanggal_usulan'])) . '</td>
+                <td>' . htmlspecialchars($row['nama_lengkap']) . '</td>
+                <td style=\'mso-number-format:"\@";\'>' . $row['nik'] . '</td>
+                <td style=\'mso-number-format:"\@";\'>' . $row['no_kk'] . '</td>
+                <td>' . htmlspecialchars($row['kategori_bantuan']) . '</td>
+                <td>' . htmlspecialchars($row['status']) . '</td>
+                <td>' . htmlspecialchars($row['alamat_lengkap']) . '</td>
+                <td>' . htmlspecialchars($row['deskripsi_kebutuhan']) . '</td>
+              </tr>';
     }
-    fclose($output);
+
+    echo '</tbody>
+            <tfoot>
+                <tr class="footer-row">
+                    <td colspan="3" style="text-align: center;">TOTAL DATA</td>
+                    <td colspan="7">' . $total . ' Rekaman Usulan</td>
+                </tr>
+            </tfoot>
+        </table>
+        <div style="margin-top: 20px;">
+            <p>Dicetak pada: ' . date('d/m/Y H:i') . ' oleh Sistem SI-BANDES</p>
+        </div>
+    </body>
+    </html>';
     exit;
 }
 
@@ -333,21 +382,52 @@ if (isset($_GET['action']) && $_GET['action'] === 'detail' && isset($_GET['id'])
 }
 
 // 3. Handle Actions (Approve/Reject/Delete) from List
-if (isset($_GET['action']) && isset($_GET['id'])) {
-    if (!isset($_GET['csrf']) || $_GET['csrf'] !== $_SESSION['csrf_token']) {
-        die('Invalid CSRF Token');
+if (isset($_GET['action'])) {
+    if (!isset($_GET['csrf']) && !isset($_POST['csrf'])) {
+        die('Invalid CSRF Token (No Token)');
     }
 
-    $id = $_GET['id'];
-    $action = $_GET['action'];
-    $status = ($action == 'approve') ? 'disetujui' : (($action == 'reject') ? 'ditolak' : '');
+    // Check GET CSRF or POST CSRF
+    $token = $_GET['csrf'] ?? $_POST['csrf'];
+    if ($token !== $_SESSION['csrf_token']) {
+        die('Invalid CSRF Token (Mismatch)');
+    }
 
-    if ($action == 'delete' && in_array($_SESSION['user']['role'], ['admin', 'super_admin'])) {
-        $stmt = $pdo->prepare('DELETE FROM ' . DB_PREFIX . 'usulan_bantuan WHERE id = ?');
-        $stmt->execute([$id]);
-    } elseif ($status) {
-        $stmt = $pdo->prepare('UPDATE ' . DB_PREFIX . 'usulan_bantuan SET status = ?, verified_by = ? WHERE id = ?');
-        $stmt->execute([$status, $_SESSION['user']['id'], $id]);
+    $action = $_GET['action'];
+
+    // SINGLE ACTIONS (GET)
+    if (isset($_GET['id'])) {
+        $id = $_GET['id'];
+        $status = ($action == 'approve') ? 'disetujui' : (($action == 'reject') ? 'ditolak' : '');
+
+        if ($action == 'delete' && in_array($_SESSION['user']['role'], ['admin', 'super_admin'])) {
+            $stmt = $pdo->prepare('DELETE FROM ' . DB_PREFIX . 'usulan_bantuan WHERE id = ?');
+            $stmt->execute([$id]);
+        } elseif ($status) {
+            $stmt = $pdo->prepare('UPDATE ' . DB_PREFIX . 'usulan_bantuan SET status = ?, verified_by = ? WHERE id = ?');
+            $stmt->execute([$status, $_SESSION['user']['id'], $id]);
+        }
+    }
+    // BULK ACTIONS (POST)
+    elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ids']) && is_array($_POST['ids'])) {
+        $ids = $_POST['ids'];
+        $status = ($action == 'approve_all') ? 'disetujui' : (($action == 'reject_all') ? 'ditolak' : '');
+
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+        if ($action == 'delete_all' && in_array($_SESSION['user']['role'], ['admin', 'super_admin'])) {
+            $sql = 'DELETE FROM ' . DB_PREFIX . 'usulan_bantuan WHERE id IN (' . $placeholders . ')';
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($ids);
+        } elseif ($status) {
+            $sql = 'UPDATE ' . DB_PREFIX . 'usulan_bantuan SET status = ?, verified_by = ? WHERE id IN (' . $placeholders . ')';
+
+            // Prepare params: status, user_id, ...ids
+            $params = array_merge([$status, $_SESSION['user']['id']], $ids);
+
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($params);
+        }
     }
 
     header('Location: ?page=bantuan');
@@ -433,61 +513,138 @@ include __DIR__ . '/layout_header.php';
         <p class="text-muted">Tidak ada data usulan ditemukan.</p>
     </div>
 <?php else: ?>
-    <div class="row g-4">
-        <?php
-        foreach ($usulan as $row):
-            $statusColor = $row['status'] == 'disetujui' ? 'success' : ($row['status'] == 'ditolak' ? 'danger' : 'warning');
-            ?>
-        <div class="col-12">
-            <div class="card border-0 shadow-sm rounded-4 overflow-hidden hover-card transition-all">
-                <div class="card-body p-0">
-                    <div class="row g-0">
-                        <!-- Status Column -->
-                        <div class="col-md-2 bg-light d-flex flex-column align-items-center justify-content-center p-3 text-center border-end-md">
-                            <span class="badge bg-<?php echo $statusColor; ?> mb-2 px-3 py-2 rounded-pill"><?php echo strtoupper($row['status']); ?></span>
-                            <div class="fw-bold font-monospace text-dark"><?php echo $row['kode_usulan']; ?></div>
-                            <small class="text-muted mt-1"><?php echo date('d M Y', strtotime($row['tanggal_usulan'])); ?></small>
-                        </div>
-                        
-                        <!-- Info Column -->
-                        <div class="col-md-7 p-4">
-                             <div class="d-flex justify-content-between mb-2">
-                                <h5 class="fw-bold mb-0 text-dark"><?php echo htmlspecialchars($row['nama_lengkap']); ?></h5>
-                                <span class="badge bg-soft-info text-info border border-info rounded-pill"><?php echo ucfirst(str_replace('_', ' ', $row['kategori_bantuan'])); ?></span>
-                             </div>
-                             <div class="row g-2 mb-3">
-                                 <div class="col-auto"><small class="text-muted"><i class="fas fa-id-card me-1"></i> <?php echo $row['nik']; ?></small></div>
-                                 <div class="col-auto"><small class="text-muted"><i class="fas fa-users me-1"></i> KK: <?php echo $row['no_kk']; ?></small></div>
-                             </div>
-                             <div class="bg-light p-3 rounded-3 border-start border-4 border-secondary">
-                                 <p class="mb-0 small text-secondary" style="display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
-                                     <?php echo htmlspecialchars($row['deskripsi_kebutuhan']); ?>
-                                 </p>
-                             </div>
-                        </div>
+    <!-- BULK FORM WRAPPER -->
+    <form method="POST" action="?page=bantuan&action=bulk_action" id="bulkForm">
+        <input type="hidden" name="csrf" value="<?php echo $_SESSION['csrf_token']; ?>">
+        
+        <!-- Bulk Toolbar (Hidden by default) -->
+        <div id="bulkToolbar" class="card position-fixed bottom-0 start-50 translate-middle-x mb-4 shadow rounded-pill border-0 animate__animated animate__fadeInUp d-none" style="z-index: 1050; width: 90%; max-width: 600px;">
+            <div class="card-body py-2 px-4 d-flex justify-content-between align-items-center">
+                <div class="fw-bold text-dark"><span id="selectedCount">0</span> dipilih</div>
+                <div class="d-flex gap-2">
+                    <button type="submit" name="action_type" value="approve_all" class="btn btn-success rounded-pill btn-sm fw-bold"><i class="fas fa-check me-1"></i> Setujui</button>
+                    <button type="submit" name="action_type" value="reject_all" class="btn btn-warning rounded-pill btn-sm fw-bold"><i class="fas fa-times me-1"></i> Tolak</button>
+                    <?php if (in_array($_SESSION['user']['role'], ['admin', 'super_admin'])): ?>
+                    <button type="submit" name="action_type" value="delete_all" class="btn btn-danger rounded-pill btn-sm fw-bold" onclick="return confirm('Yakin hapus data terpilih?')"><i class="fas fa-trash me-1"></i> Hapus</button>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
 
-                        <!-- Action Column -->
-                        <div class="col-md-3 bg-light border-start-md p-3 d-flex flex-column justify-content-center border-top border-top-md-0">
-                            <a href="?page=bantuan&action=detail&id=<?php echo $row['id']; ?>" class="btn btn-primary w-100 mb-2 rounded-pill shadow-sm">
-                                Lihat Detail <i class="fas fa-arrow-right ms-2"></i>
-                            </a>
-                            <div class="row g-2">
-                                <?php if ($row['status'] == 'pending'): ?>
-                                <div class="col-6">
-                                    <a href="?page=bantuan&action=approve&id=<?php echo $row['id']; ?>&csrf=<?php echo $csrf_token; ?>" class="btn btn-sm btn-success w-100 h-100 d-flex align-items-center justify-content-center" onclick="return confirm('Setujui?')"><i class="fas fa-check"></i></a>
+        <div class="row g-4">
+            <!-- Select All Header -->
+            <div class="col-12 text-end mb-2">
+                 <div class="form-check d-inline-block">
+                    <input class="form-check-input" type="checkbox" id="selectAll">
+                    <label class="form-check-label fw-bold small text-muted" for="selectAll">Pilih Semua</label>
+                </div>
+            </div>
+
+            <?php
+            foreach ($usulan as $row):
+                $statusColor = $row['status'] == 'disetujui' ? 'success' : ($row['status'] == 'ditolak' ? 'danger' : 'warning');
+                ?>
+            <div class="col-12">
+                <div class="card border-0 shadow-sm rounded-4 overflow-hidden hover-card transition-all position-relative">
+                    
+                    <!-- Checkbox Overlay -->
+                    <div class="position-absolute top-0 start-0 p-3" style="z-index: 10;">
+                        <input class="form-check-input border-2 p-2 row-checkbox" type="checkbox" name="ids[]" value="<?php echo $row['id']; ?>" style="border-color: #aaa;">
+                    </div>
+
+                    <div class="card-body p-0 ps-5"> <!-- Added padding start for checkbox space -->
+                        <div class="row g-0">
+                            <!-- Status Column -->
+                            <div class="col-md-2 bg-light d-flex flex-column align-items-center justify-content-center p-3 text-center border-end-md">
+                                <span class="badge bg-<?php echo $statusColor; ?> mb-2 px-3 py-2 rounded-pill"><?php echo strtoupper($row['status']); ?></span>
+                                <div class="fw-bold font-monospace text-dark"><?php echo $row['kode_usulan']; ?></div>
+                                <small class="text-muted mt-1"><?php echo date('d M Y', strtotime($row['tanggal_usulan'])); ?></small>
+                            </div>
+                            
+                            <!-- Info Column -->
+                            <div class="col-md-7 p-4">
+                                 <div class="d-flex justify-content-between mb-2">
+                                    <h5 class="fw-bold mb-0 text-dark"><?php echo htmlspecialchars($row['nama_lengkap']); ?></h5>
+                                    <span class="badge bg-soft-info text-info border border-info rounded-pill"><?php echo ucfirst(str_replace('_', ' ', $row['kategori_bantuan'])); ?></span>
+                                 </div>
+                                 <div class="row g-2 mb-3">
+                                     <div class="col-auto"><small class="text-muted"><i class="fas fa-id-card me-1"></i> <?php echo $row['nik']; ?></small></div>
+                                     <div class="col-auto"><small class="text-muted"><i class="fas fa-users me-1"></i> KK: <?php echo $row['no_kk']; ?></small></div>
+                                 </div>
+                                 <div class="bg-light p-3 rounded-3 border-start border-4 border-secondary">
+                                     <p class="mb-0 small text-secondary" style="display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                                         <?php echo htmlspecialchars($row['deskripsi_kebutuhan']); ?>
+                                     </p>
+                                 </div>
+                            </div>
+
+                            <!-- Action Column -->
+                            <div class="col-md-3 bg-light border-start-md p-3 d-flex flex-column justify-content-center border-top border-top-md-0">
+                                <a href="?page=bantuan&action=detail&id=<?php echo $row['id']; ?>" class="btn btn-primary w-100 mb-2 rounded-pill shadow-sm">
+                                    Lihat Detail <i class="fas fa-arrow-right ms-2"></i>
+                                </a>
+                                <div class="row g-2">
+                                    <?php if ($row['status'] == 'pending'): ?>
+                                    <div class="col-6">
+                                        <a href="?page=bantuan&action=approve&id=<?php echo $row['id']; ?>&csrf=<?php echo $csrf_token; ?>" class="btn btn-sm btn-success w-100 h-100 d-flex align-items-center justify-content-center" onclick="return confirm('Setujui?')"><i class="fas fa-check"></i></a>
+                                    </div>
+                                    <div class="col-6">
+                                         <a href="?page=bantuan&action=reject&id=<?php echo $row['id']; ?>&csrf=<?php echo $csrf_token; ?>" class="btn btn-sm btn-outline-danger w-100 h-100 d-flex align-items-center justify-content-center" onclick="return confirm('Tolak?')"><i class="fas fa-times"></i></a>
+                                    </div>
+                                    <?php endif; ?>
                                 </div>
-                                <div class="col-6">
-                                     <a href="?page=bantuan&action=reject&id=<?php echo $row['id']; ?>&csrf=<?php echo $csrf_token; ?>" class="btn btn-sm btn-outline-danger w-100 h-100 d-flex align-items-center justify-content-center" onclick="return confirm('Tolak?')"><i class="fas fa-times"></i></a>
-                                </div>
-                                <?php endif; ?>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
+            <?php endforeach; ?>
         </div>
-        <?php endforeach; ?>
-    </div>
+    </form>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const selectAll = document.getElementById('selectAll');
+            const rowCheckboxes = document.querySelectorAll('.row-checkbox');
+            const bulkToolbar = document.getElementById('bulkToolbar');
+            const selectedCount = document.getElementById('selectedCount');
+            const form = document.getElementById('bulkForm');
+
+            // Handle Action Type Injection
+            const buttons = form.querySelectorAll('button[type="submit"]');
+            buttons.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const actionInput = document.createElement('input');
+                    actionInput.type = 'hidden';
+                    actionInput.name = 'action'; // Use action param for URL query usually, but here we post to ?action=bulk_action
+                    // Wait, PHP logic at top expects ?action=something.
+                    // Let's adjust action on form submission.
+                    form.action = '?page=bantuan&action=' + this.value;
+                });
+            });
+
+            function updateToolbar() {
+                const checked = document.querySelectorAll('.row-checkbox:checked');
+                selectedCount.innerText = checked.length;
+                if (checked.length > 0) {
+                    bulkToolbar.classList.remove('d-none');
+                } else {
+                    bulkToolbar.classList.add('d-none');
+                }
+            }
+
+            selectAll.addEventListener('change', function() {
+                rowCheckboxes.forEach(cb => {
+                    cb.checked = this.checked;
+                });
+                updateToolbar();
+            });
+
+            rowCheckboxes.forEach(cb => {
+                cb.addEventListener('change', updateToolbar);
+            });
+        });
+    </script>
 <?php endif; ?>
 
 <?php include __DIR__ . '/layout_footer.php'; ?>

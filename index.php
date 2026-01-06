@@ -1,5 +1,7 @@
 <?php
 session_start();
+require_once __DIR__ . '/app/Controllers/error_handler.php';
+set_error_handler('custom_error_handler');
 
 // 1. Autoloader & Core Setup
 spl_autoload_register(function ($class) {
@@ -36,11 +38,7 @@ try {
     $pdo = new PDO($dsn, DB_USER, DB_PASS);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 } catch (PDOException $e) {
-    echo '<div style=\'padding:50px; text-align:center; font-family:sans-serif;\'>
-            <h2 style="color:#dc3545;">Koneksi Database Terputus</h2>
-            <p>Sistem mengalami kendala teknis saat menghubungkan ke pusat data. Silakan hubungi tim IT atau periksa file konfigurasi database Anda.</p>
-            <a href="install/installer.php" style="display:inline-block; margin-top:20px; padding:10px 20px; background:#007bff; color:white; text-decoration:none; border-radius:5px;">Konfigurasi Ulang</a>
-          </div>';
+    show_error_page(500, 'Koneksi Database Terputus', 'Sistem mengalami kendala teknis saat menghubungkan ke pusat data. Silakan periksa konfigurasi database Anda.', $e->getMessage());
     exit;
 }
 

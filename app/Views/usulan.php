@@ -265,93 +265,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'history') {
                     <div id="map-picker" class="border rounded-4 mb-3" style="height: 350px; width: 100%; background: #e0e0e0;"></div>
                     
                     <!-- Initialize Map IMMEDIATELY After Container -->
-                    <script>
-                    (function() {
-                        console.log('[USULAN-MAP] Script started');
-                        
-                        // Wait short moment for CSS to apply
-                        setTimeout(function() {
-                            try {
-                                console.log('[USULAN-MAP] Checking Leaflet...', typeof L);
-                                
-                                if (typeof L === 'undefined') {
-                                    console.error('[USULAN-MAP] Leaflet not loaded!');
-                                    document.getElementById('map-picker').innerHTML = '<div class="d-flex align-items-center justify-content-center h-100 text-danger"><i class="fas fa-exclamation-triangle me-2"></i> Gagal memuat peta. Refresh halaman.</div>';
-                                    return;
-                                }
-                                
-                                // Fix Leaflet icon paths
-                                delete L.Icon.Default.prototype._getIconUrl;
-                                L.Icon.Default.mergeOptions({
-                                    iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-                                    iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-                                    shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-                                });
-                                
-                                console.log('[USULAN-MAP] Initializing map...');
-                                
-                                // Create map
-                                window.usulanMap = L.map('map-picker').setView([<?php echo $defLat; ?>, <?php echo $defLng; ?>], 15);
-                                window.usulanMarker = null;
-                                
-                                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                                    attribution: '&copy; OpenStreetMap',
-                                    maxZoom: 19
-                                }).addTo(window.usulanMap);
-                                
-                                console.log('[USULAN-MAP] Map created successfully!');
-                                
-                                // Click handler
-                                window.usulanMap.on('click', function(e) {
-                                    console.log('[USULAN-MAP] Map clicked:', e.latlng);
-                                    updateMapCoords(e.latlng.lat, e.latlng.lng);
-                                });
-                                
-                                // Function to update coordinates
-                                window.updateMapCoords = function(lat, lng) {
-                                    document.getElementById('lat').value = parseFloat(lat).toFixed(7);
-                                    document.getElementById('lng').value = parseFloat(lng).toFixed(7);
-                                    
-                                    if (window.usulanMarker) {
-                                        window.usulanMarker.setLatLng([lat, lng]);
-                                    } else {
-                                        window.usulanMarker = L.marker([lat, lng], {draggable: true}).addTo(window.usulanMap);
-                                        window.usulanMarker.on('dragend', function(e) {
-                                            var pos = window.usulanMarker.getLatLng();
-                                            window.updateMapCoords(pos.lat, pos.lng);
-                                        });
-                                    }
-                                    window.usulanMap.setView([lat, lng], 17);
-                                };
-                                
-                                // GPS Button Handler
-                                document.getElementById('btn-locate-me').addEventListener('click', function() {
-                                    console.log('[USULAN-MAP] GPS button clicked');
-                                    if (navigator.geolocation) {
-                                        console.log('[USULAN-MAP] Requesting geolocation...');
-                                        navigator.geolocation.getCurrentPosition(
-                                            function(pos) {
-                                                console.log('[USULAN-MAP] GPS Success:', pos.coords.latitude, pos.coords.longitude);
-                                                window.updateMapCoords(pos.coords.latitude, pos.coords.longitude);
-                                            },
-                                            function(err) {
-                                                console.error('[USULAN-MAP] GPS Error:', err);
-                                                alert('Tidak dapat mengakses GPS.\n\nPastikan:\n1. Izin lokasi diberikan\n2. GPS aktif\n\nError: ' + err.message);
-                                            },
-                                            { enableHighAccuracy: true, timeout: 10000 }
-                                        );
-                                    } else {
-                                        alert('Browser tidak mendukung GPS!');
-                                    }
-                                });
-                                
-                            } catch(e) {
-                                console.error('[USULAN-MAP] Error:', e);
-                                document.getElementById('map-picker').innerHTML = '<div class="d-flex align-items-center justify-content-center h-100 text-danger"><i class="fas fa-exclamation-triangle me-2"></i> Error: ' + e.message + '</div>';
-                            }
-                        }, 200);
-                    })();
-                    </script>
+                    <!-- Map Initialization moved to bottom script -->
                     
                     <div class="row g-3 mb-4">
                         <div class="col-md-6">
@@ -668,7 +582,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'history') {
                             });
 
                             // Initialize map
-                            map = L.map('map-picker').setView([<?php echo $defLat; ?>, <?php echo $defLng; ?>], 15);
+                            map = L.map('map-picker').setView([<?php echo (float) $defLat; ?>, <?php echo (float) $defLng; ?>], 15);
                             
                             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                                 attribution: '&copy; OpenStreetMap contributors',
@@ -682,19 +596,39 @@ if (isset($_GET['action']) && $_GET['action'] === 'history') {
                                 console.log('[MAP] Clicked at:', e.latlng);
                                 updateInputs(e.latlng.lat, e.latlng.lng);
                             });
+                            
+                            // Handle Locate Me Button
+                             const locateBtn = document.getElementById('btn-locate-me');
+                             if(locateBtn) {
+                                 locateBtn.addEventListener('click', function() {
+                                    console.log('[MAP] Locate Me Clicked');
+                                    if (navigator.geolocation) {
+                                        navigator.geolocation.getCurrentPosition(
+                                            function(pos) {
+                                                console.log('[MAP] GPS Success:', pos.coords.latitude, pos.coords.longitude);
+                                                updateInputs(pos.coords.latitude, pos.coords.longitude);
+                                            },
+                                            function(err) {
+                                                console.error('[MAP] GPS Error:', err);
+                                                alert('GPS Error: ' + err.message);
+                                            },
+                                            { timeout: 10000, enableHighAccuracy: true }
+                                        );
+                                    } else {
+                                        alert('Browser not supported.');
+                                    }
+                                 });
+                             }
 
-                            // Auto-locate on load
+                            // Auto-locate on load if no value present
                             setTimeout(function() {
-                                if (navigator.geolocation) {
+                                if (navigator.geolocation && !document.getElementById('lat').value) {
                                     console.log('[MAP] Attempting auto-locate...');
                                     navigator.geolocation.getCurrentPosition(
                                         function(pos) {
-                                            console.log('[MAP] Auto-locate success:', pos.coords.latitude, pos.coords.longitude);
-                                            map.setView([pos.coords.latitude, pos.coords.longitude], 17);
+                                            updateInputs(pos.coords.latitude, pos.coords.longitude);
                                         },
-                                        function(err) {
-                                            console.warn('[MAP] Auto-locate failed:', err.message);
-                                        },
+                                        function(err){ console.warn(err); },
                                         { timeout: 5000 }
                                     );
                                 }
@@ -725,14 +659,12 @@ if (isset($_GET['action']) && $_GET['action'] === 'history') {
                     }
 
                     // Validation on submit
-                    document.getElementById('usulanForm').onsubmit = function(e) {
-                        const ktp = document.getElementById('base64KTP').value;
-                        const depan = document.getElementById('base64Depan').value;
-                        
                         if (!ktp) {
                             alert('Silakan pilih dan sesuaikan Foto KTP terlebih dahulu.');
                             return false;
                         }
+                        // Note: Foto Rumah Depan is required by logic, but input type="file" required attribute might handle it.
+                        // However, since we use base64 hidden inputs, checking base64Depan is safer.
                         if (!depan) {
                             alert('Silakan pilih dan sesuaikan Foto Rumah (Depan) terlebih dahulu.');
                             return false;

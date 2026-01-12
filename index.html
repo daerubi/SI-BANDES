@@ -43,7 +43,8 @@
             display: flex;
             align-items: center;
             overflow: hidden;
-            padding-top: 80px;
+            padding-top: 120px;
+            /* extra space for fixed navbar */
         }
 
         .hero-section::before {
@@ -55,6 +56,8 @@
             opacity: 0.1;
             top: 0;
             left: 0;
+            pointer-events: none;
+            /* allow clicks through */
         }
 
         .hero-shape {
@@ -110,27 +113,35 @@
         .btn-premium-primary {
             background: #ffffff;
             color: #6366f1;
-            border: none;
-            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+            border: 2px solid #ffffff;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2), 0 0 0 3px rgba(99, 102, 241, 0.3);
+            font-weight: 800;
         }
 
         .btn-premium-primary:hover {
             transform: scale(1.05) translateY(-3px);
-            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.2);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.3), 0 0 0 4px rgba(99, 102, 241, 0.5);
             background: #f8fafc;
             color: #4f46e5;
+            border-color: #f8fafc;
         }
 
         .btn-premium-outline {
-            border: 2px solid rgba(255, 255, 255, 0.5);
+            border: 3px solid rgba(255, 255, 255, 0.9);
             color: #ffffff;
-            background: transparent;
+            background: rgba(255, 255, 255, 0.1);
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+            font-weight: 700;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
         }
 
         .btn-premium-outline:hover {
-            background: rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.25);
             border-color: #ffffff;
             color: #ffffff;
+            transform: scale(1.05);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
         }
 
         /* Feature Icons */
@@ -236,6 +247,31 @@
                 height: 4px;
             }
         }
+
+        /* Footer Enhancements */
+        .hover-link {
+            transition: all 0.3s ease;
+        }
+
+        .hover-link:hover {
+            color: #6366f1 !important;
+            padding-left: 5px;
+        }
+
+        .social-btn-footer {
+            width: 45px;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+        .social-btn-footer:hover {
+            background: #6366f1;
+            border-color: #6366f1;
+            transform: translateY(-3px);
+        }
     </style>
 </head>
 
@@ -243,7 +279,7 @@
     <!-- Navbar -->
     <nav class="navbar navbar-expand-lg fixed-top custom-nav" id="mainNav">
         <div class="container">
-            <a class="navbar-brand" href="#" aria-label="Brand SI-BANDES">
+            <a class="navbar-brand" href="/index.php" aria-label="Brand SI-BANDES">
                 <i class="fas fa-hands-helping me-2"></i>SI-BANDES
             </a>
             <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navContent"
@@ -252,12 +288,34 @@
             </button>
             <div class="collapse navbar-collapse" id="navContent">
                 <ul class="navbar-nav ms-auto mb-2 mb-lg-0 align-items-center">
-                    <li class="nav-item"><a class="nav-link" href="#">Beranda</a></li>
-                    <li class="nav-item"><a class="nav-link" href="?page=cek_bansos">Cek Penerima</a></li>
-                    <li class="nav-item"><a class="nav-link" href="?page=berita">Kabar Desa</a></li>
-                    <li class="nav-item"><a class="nav-link" href="?page=register">Daftar</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/index.php">Beranda</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/index.php?page=cek_bansos">Cek Penerima</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/index.php?page=berita">Kabar Desa</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/index.php?page=kontak">Kontak</a></li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="socialDropdown" role="button"
+                            data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fas fa-share-nodes me-1"></i>Sosial Media
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-3 mt-2"
+                            aria-labelledby="socialDropdown">
+                            <li><a class="dropdown-item py-2" href="https://facebook.com" target="_blank"
+                                    rel="noopener noreferrer"><i class="fab fa-facebook text-primary me-2"></i>Facebook
+                                    Page</a></li>
+                            <li><a class="dropdown-item py-2" href="https://instagram.com" target="_blank"
+                                    rel="noopener noreferrer"><i
+                                        class="fab fa-instagram text-danger me-2"></i>Instagram</a></li>
+                            <li>
+                                <hr class="dropdown-divider">
+                            </li>
+                            <li><a class="dropdown-item py-2" href="https://sibandes.com" target="_blank"
+                                    rel="noopener noreferrer"><i class="fas fa-globe text-success me-2"></i>Website
+                                    Resmi</a></li>
+                        </ul>
+                    </li>
+                    <li class="nav-item"><a class="nav-link" href="/index.php?page=register">Daftar</a></li>
                     <li class="nav-item ms-lg-3">
-                        <a href="index.php?page=login" class="btn btn-premium btn-premium-primary py-2 px-4 shadow-sm">
+                        <a href="/index.php?page=login" class="btn btn-premium btn-premium-primary py-2 px-4 shadow-sm">
                             <i class="fas fa-sign-in-alt me-2"></i>Masuk
                         </a>
                     </li>
@@ -278,10 +336,10 @@
                     <p class="hero-desc">Sistem terpadu untuk pendataan, pengajuan, dan pemantauan bantuan sosial yang
                         transparan, akurat, dan mudah diakses oleh seluruh warga desa.</p>
                     <div class="d-flex flex-wrap gap-3">
-                        <a href="index.php?page=login" class="btn btn-premium btn-premium-primary">
+                        <a href="/index.php?page=login" class="btn btn-premium btn-premium-primary">
                             <i class="fas fa-paper-plane me-2"></i>Ajukan Usulan
                         </a>
-                        <a href="?page=cek_bansos" class="btn btn-premium btn-premium-outline">
+                        <a href="/index.php?page=cek_bansos" class="btn btn-premium btn-premium-outline">
                             <i class="fas fa-search me-2"></i>Cek Status
                         </a>
                     </div>
@@ -347,21 +405,90 @@
 
     <!-- Footer -->
     <footer class="bg-dark text-white py-5">
-        <div class="container text-center">
-            <div class="mb-4">
-                <h3 class="fw-bold"><i class="fas fa-hands-helping me-2 text-primary"></i>SI-BANDES</h3>
-                <p class="text-muted opacity-75">Sistem Informasi Bantuan Sosial Desa Plus</p>
+        <div class="container">
+            <div class="row g-4">
+                <!-- Brand Section -->
+                <div class="col-lg-4 text-center text-lg-start">
+                    <h3 class="fw-bold mb-3"><i class="fas fa-hands-helping me-2 text-primary"></i>SI-BANDES</h3>
+                    <p class="text-muted opacity-75 mb-4">Sistem Informasi Bantuan Sosial Desa Plus - Transparansi dan
+                        kemudahan dalam penyaluran bantuan sosial untuk kemajuan desa.</p>
+                    <div class="d-flex gap-2 justify-content-center justify-content-lg-start">
+                        <a href="https://facebook.com" target="_blank" rel="noopener noreferrer"
+                            class="btn btn-outline-light rounded-circle social-btn-footer" aria-label="Facebook">
+                            <i class="fab fa-facebook-f"></i>
+                        </a>
+                        <a href="https://instagram.com" target="_blank" rel="noopener noreferrer"
+                            class="btn btn-outline-light rounded-circle social-btn-footer" aria-label="Instagram">
+                            <i class="fab fa-instagram"></i>
+                        </a>
+                        <a href="https://twitter.com" target="_blank" rel="noopener noreferrer"
+                            class="btn btn-outline-light rounded-circle social-btn-footer" aria-label="Twitter">
+                            <i class="fab fa-twitter"></i>
+                        </a>
+                        <a href="https://youtube.com" target="_blank" rel="noopener noreferrer"
+                            class="btn btn-outline-light rounded-circle social-btn-footer" aria-label="YouTube">
+                            <i class="fab fa-youtube"></i>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Quick Links -->
+                <div class="col-lg-3 col-md-6">
+                    <h5 class="fw-bold mb-3 text-primary">Menu Cepat</h5>
+                    <ul class="list-unstyled">
+                        <li class="mb-2"><a href="#" class="text-muted text-decoration-none hover-link"><i
+                                    class="fas fa-chevron-right me-2 small"></i>Beranda</a></li>
+                        <li class="mb-2"><a href="?page=cek_bansos"
+                                class="text-muted text-decoration-none hover-link"><i
+                                    class="fas fa-chevron-right me-2 small"></i>Cek Penerima</a></li>
+                        <li class="mb-2"><a href="?page=berita" class="text-muted text-decoration-none hover-link"><i
+                                    class="fas fa-chevron-right me-2 small"></i>Kabar Desa</a></li>
+                        <li class="mb-2"><a href="?page=register" class="text-muted text-decoration-none hover-link"><i
+                                    class="fas fa-chevron-right me-2 small"></i>Daftar Akun</a></li>
+                        <li class="mb-2"><a href="?page=login" class="text-muted text-decoration-none hover-link"><i
+                                    class="fas fa-chevron-right me-2 small"></i>Login</a></li>
+                    </ul>
+                </div>
+
+                <!-- Contact Info -->
+                <div class="col-lg-3 col-md-6">
+                    <h5 class="fw-bold mb-3 text-primary">Kontak Kami</h5>
+                    <ul class="list-unstyled text-muted">
+                        <li class="mb-2"><i class="fas fa-map-marker-alt me-2 text-primary"></i>Kantor Desa</li>
+                        <li class="mb-2"><i class="fas fa-phone me-2 text-primary"></i>+62 xxx xxxx xxxx</li>
+                        <li class="mb-2"><i class="fas fa-envelope me-2 text-primary"></i>info@sibandes.com</li>
+                        <li class="mb-2"><a href="https://sibandes.com" target="_blank" rel="noopener noreferrer"
+                                class="text-muted text-decoration-none hover-link"><i
+                                    class="fas fa-globe me-2 text-primary"></i>www.sibandes.com</a></li>
+                    </ul>
+                </div>
+
+                <!-- Newsletter -->
+                <div class="col-lg-2 col-md-6">
+                    <h5 class="fw-bold mb-3 text-primary">Layanan</h5>
+                    <ul class="list-unstyled">
+                        <li class="mb-2"><a href="?page=kontak" class="text-muted text-decoration-none hover-link"><i
+                                    class="fas fa-chevron-right me-2 small"></i>Kontak</a></li>
+                        <li class="mb-2"><a href="?page=info" class="text-muted text-decoration-none hover-link"><i
+                                    class="fas fa-chevron-right me-2 small"></i>Informasi</a></li>
+                        <li class="mb-2"><a href="?page=dokumentasi"
+                                class="text-muted text-decoration-none hover-link"><i
+                                    class="fas fa-chevron-right me-2 small"></i>Dokumentasi</a></li>
+                    </ul>
+                </div>
             </div>
-            <div class="mb-4 d-flex justify-content-center gap-3">
-                <a href="#" class="btn btn-outline-light rounded-circle social-btn" aria-label="Facebook"><i
-                        class="fab fa-facebook-f"></i></a>
-                <a href="#" class="btn btn-outline-light rounded-circle social-btn" aria-label="Instagram"><i
-                        class="fab fa-instagram"></i></a>
-                <a href="#" class="btn btn-outline-light rounded-circle social-btn" aria-label="Twitter"><i
-                        class="fab fa-twitter"></i></a>
+
+            <hr class="border-secondary opacity-25 my-4">
+
+            <div class="row align-items-center">
+                <div class="col-md-6 text-center text-md-start">
+                    <p class="mb-0 small opacity-75">&copy; 2026 SI-BANDES. Dikembangkan oleh <strong>H.DAERUBI
+                            HILMI,S.Kom</strong></p>
+                </div>
+                <div class="col-md-6 text-center text-md-end">
+                    <p class="mb-0 small opacity-50 fst-italic">"ALLAHUMA BARRIK LANA FI UMRINA"</p>
+                </div>
             </div>
-            <hr class="border-secondary opacity-25">
-            <p class="mb-0 small opacity-50">&copy; 2026 SI-BANDES Team. Dikembangkan untuk kemajuan desa.</p>
         </div>
     </footer>
 

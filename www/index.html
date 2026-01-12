@@ -8,6 +8,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
         :root {
             --primary: #667eea;
@@ -103,9 +104,309 @@
             Lagi</button>
     </div>
 
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
         // Auto-Login with saved credentials
         const REMOTE_URL = "http://ajarisi.rf.gd/";
+
+        // Initialize Capacitor Geolocation Plugin
+        let geolocationAvailable = false;
+        let currentPosition = null;
+
+        // Check if running in Capacitor
+        const isCapacitor = window.Capacitor !== undefined;
+
+        // Request location permissions
+        async function requestLocationPermissions() {
+            if (!isCapacitor) {
+                console.log('[GEOLOCATION] Running in browser mode');
+                return false;
+            }
+
+            try {
+                const { Geolocation } = window.Capacitor.Plugins;
+
+                // Check permissions
+                const permissionStatus = await Geolocation.checkPermissions();
+                console.log('[GEOLOCATION] Permission status:', permissionStatus);
+
+                if (permissionStatus.location !== 'granted') {
+                    console.log('[GEOLOCATION] Requesting permissions...');
+                    const request = await Geolocation.requestPermissions();
+
+                    if (request.location === 'granted') {
+                        console.log('[GEOLOCATION] Permission granted!');
+                        geolocationAvailable = true;
+                        return true;
+                    } else {
+                        console.warn('[GEOLOCATION] Permission denied');
+                        return false;
+                    }
+                } else {
+                    console.log('[GEOLOCATION] Permission already granted');
+                    geolocationAvailable = true;
+                    return true;
+                }
+            } catch (error) {
+                console.error('[GEOLOCATION] Error requesting permissions:', error);
+                return false;
+            }
+        }
+
+        // Get current location
+        async function getCurrentLocation() {
+            if (!isCapacitor) {
+                // Fallback to browser geolocation
+                return new Promise((resolve, reject) => {
+                    if (navigator.geolocation) {
+                        navigator.geolocation.getCurrentPosition(
+                            (position) => {
+                                currentPosition = {
+                                    latitude: position.coords.latitude,
+                                    longitude: position.coords.longitude,
+                                    accuracy: position.coords.accuracy
+                                };
+                                console.log('[GEOLOCATION] Browser location:', currentPosition);
+                                resolve(currentPosition);
+                            },
+                            (error) => {
+                                console.error('[GEOLOCATION] Browser error:', error);
+                                reject(error);
+                            },
+                            {
+                                enableHighAccuracy: true,
+                                timeout: 10000,
+                                maximumAge: 0
+                            }
+                        );
+                    } else {
+                        reject(new Error('Geolocation not supported'));
+                    }
+                });
+            }
+
+            try {
+                const { Geolocation } = window.Capacitor.Plugins;
+                const coordinates = await Geolocation.getCurrentPosition({
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 0
+                });
+
+                currentPosition = {
+                    latitude: coordinates.coords.latitude,
+                    longitude: coordinates.coords.longitude,
+                    accuracy: coordinates.coords.accuracy
+                };
+
+                console.log('[GEOLOCATION] Current position:', currentPosition);
+                return currentPosition;
+            } catch (error) {
+                console.error('[GEOLOCATION] Error getting location:', error);
+                throw error;
+            }
+        }
+
+        // Watch position for real-time updates
+        let watchId = null;
+        async function watchPosition(callback) {
+            if (!isCapacitor) {
+                if (navigator.geolocation) {
+                    watchId = navigator.geolocation.watchPosition(
+                        (position) => {
+                            currentPosition = {
+                                latitude: position.coords.latitude,
+                                longitude: position.coords.longitude,
+                                accuracy: position.coords.accuracy
+                            };
+                            callback(currentPosition);
+                        },
+                        (error) => console.error('[GEOLOCATION] Watch error:', error),
+                        { enableHighAccuracy: true }
+                    );
+                }
+                return;
+            }
+
+            try {
+                const { Geolocation } = window.Capacitor.Plugins;
+                watchId = await Geolocation.watchPosition(
+                    { enableHighAccuracy: true },
+                    (position, err) => {
+                        if (err) {
+                            console.error('[GEOLOCATION] Watch error:', err);
+                            return;
+                        }
+                        currentPosition = {
+                            latitude: position.coords.latitude,
+                            longitude: position.coords.longitude,
+                            accuracy: position.coords.accuracy
+                        };
+                        callback(currentPosition);
+                    }
+                );
+            } catch (error) {
+                console.error('[GEOLOCATION] Error watching position:', error);
+            }
+        }
+
+        // Clear watch
+        async function clearWatch() {
+            if (!isCapacitor) {
+                if (navigator.geolocation && watchId !== null) {
+                    navigator.geolocation.clearWatch(watchId);
+                }
+                return;
+            }
+
+            try {
+                const { Geolocation } = window.Capacitor.Plugins;
+                if (watchId !== null) {
+                    await Geolocation.clearWatch({ id: watchId });
+                }
+            } catch (error) {
+                console.error('[GEOLOCATION] Error clearing watch:', error);
+            }
+        }
+
+        // Initialize map with pinpoint functionality
+        window.initMapWithLocation = function (mapElementId, options = {}) {
+            const defaultOptions = {
+                zoom: 15,
+                enableGeolocation: true,
+                onLocationUpdate: null,
+                draggableMarker: true
+            };
+
+            const config = { ...defaultOptions, ...options };
+
+            // Wait for element to be available
+            const checkElement = setInterval(() => {
+                const mapElement = document.getElementById(mapElementId);
+                if (mapElement) {
+                    clearInterval(checkElement);
+
+                    // Initialize map
+                    const map = L.map(mapElementId).setView(
+                        [config.initialLat || -6.2088, config.initialLng || 106.8456],
+                        config.zoom
+                    );
+
+                    // Add OpenStreetMap tiles
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '© OpenStreetMap contributors'
+                    }).addTo(map);
+
+                    let marker = null;
+
+                    // Add marker at initial position
+                    if (config.initialLat && config.initialLng) {
+                        marker = L.marker([config.initialLat, config.initialLng], {
+                            draggable: config.draggableMarker
+                        }).addTo(map);
+
+                        if (config.draggableMarker) {
+                            marker.on('dragend', function (e) {
+                                const position = e.target.getLatLng();
+                                if (config.onLocationUpdate) {
+                                    config.onLocationUpdate({
+                                        latitude: position.lat,
+                                        longitude: position.lng,
+                                        accuracy: 0
+                                    });
+                                }
+                            });
+                        }
+                    }
+
+                    // Get current location and update map
+                    if (config.enableGeolocation) {
+                        getCurrentLocation().then(position => {
+                            const latLng = [position.latitude, position.longitude];
+                            map.setView(latLng, config.zoom);
+
+                            if (marker) {
+                                marker.setLatLng(latLng);
+                            } else {
+                                marker = L.marker(latLng, {
+                                    draggable: config.draggableMarker
+                                }).addTo(map);
+
+                                if (config.draggableMarker) {
+                                    marker.on('dragend', function (e) {
+                                        const pos = e.target.getLatLng();
+                                        if (config.onLocationUpdate) {
+                                            config.onLocationUpdate({
+                                                latitude: pos.lat,
+                                                longitude: pos.lng,
+                                                accuracy: 0
+                                            });
+                                        }
+                                    });
+                                }
+                            }
+
+                            // Add accuracy circle
+                            L.circle(latLng, {
+                                radius: position.accuracy,
+                                color: '#667eea',
+                                fillColor: '#667eea',
+                                fillOpacity: 0.1
+                            }).addTo(map);
+
+                            if (config.onLocationUpdate) {
+                                config.onLocationUpdate(position);
+                            }
+                        }).catch(error => {
+                            console.error('[MAP] Failed to get location:', error);
+                        });
+                    }
+
+                    // Allow clicking on map to set location
+                    map.on('click', function (e) {
+                        const latLng = e.latlng;
+
+                        if (marker) {
+                            marker.setLatLng(latLng);
+                        } else {
+                            marker = L.marker(latLng, {
+                                draggable: config.draggableMarker
+                            }).addTo(map);
+
+                            if (config.draggableMarker) {
+                                marker.on('dragend', function (e) {
+                                    const pos = e.target.getLatLng();
+                                    if (config.onLocationUpdate) {
+                                        config.onLocationUpdate({
+                                            latitude: pos.lat,
+                                            longitude: pos.lng,
+                                            accuracy: 0
+                                        });
+                                    }
+                                });
+                            }
+                        }
+
+                        if (config.onLocationUpdate) {
+                            config.onLocationUpdate({
+                                latitude: latLng.lat,
+                                longitude: latLng.lng,
+                                accuracy: 0
+                            });
+                        }
+                    });
+
+                    // Return map instance for further manipulation
+                    return map;
+                }
+            }, 100);
+        };
+
+        // Expose geolocation functions globally for web pages to use
+        window.getLocation = getCurrentLocation;
+        window.watchLocation = watchPosition;
+        window.clearLocationWatch = clearWatch;
+        window.isLocationAvailable = () => geolocationAvailable;
 
         // Check for saved credentials and auto-login
         function checkAutoLogin() {
@@ -156,6 +457,11 @@
 
         // Connection check and redirect
         setTimeout(() => {
+            // Request location permissions first
+            requestLocationPermissions().then(() => {
+                console.log('[LOCATION] Permissions ready');
+            });
+
             // Check auto-login first
             if (checkAutoLogin()) {
                 console.log('[AUTO-LOGIN] Redirecting with saved credentials...');
@@ -198,6 +504,7 @@
 
         window.addEventListener('load', () => {
             console.log("[SI-BANDES] App ready");
+            console.log("[SI-BANDES] Running in:", isCapacitor ? "Capacitor" : "Browser");
         });
     </script>
 </body>

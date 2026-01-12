@@ -231,11 +231,17 @@ $deviceClass = $isMobile ? 'mobile-device' : 'desktop-device';
             <a href="?page=bantuan" class="nav-item <?php echo ($page == 'bantuan') ? 'active' : ''; ?>">
                 <i class="fas fa-hand-holding-heart"></i> Data Usulan
             </a>
+            <a href="?page=bantuan_desil" class="nav-item <?php echo ($page == 'bantuan_desil') ? 'active' : ''; ?>">
+                <i class="fas fa-home-user"></i> Data Update Desil
+            </a>
             <?php endif; ?>
 
             <?php if ($userRole === 'user'): ?>
             <a href="?page=usulan" class="nav-item <?php echo ($page == 'usulan') ? 'active' : ''; ?>">
                 <i class="fas fa-paper-plane"></i> Ajukan Usulan
+            </a>
+            <a href="?page=update_desil" class="nav-item <?php echo ($page == 'update_desil') ? 'active' : ''; ?>">
+                <i class="fas fa-edit"></i> Update Desil
             </a>
             <?php endif; ?>
             

@@ -46,6 +46,8 @@
 <script>
     let viewerCropper;
     let flipH = 1, flipV = 1;
+    let isModalShown = false;
+    let isImageLoaded = false;
 
     document.addEventListener('DOMContentLoaded', function() {
         const imageViewerElement = document.getElementById('imageViewerModal');
@@ -58,6 +60,7 @@
         const viewerCaption = document.getElementById('viewerCaption');
         const viewerLoader = document.getElementById('viewerLoader');
         
+        // Listener for Open
         document.addEventListener('click', function(e) {
             const target = e.target.closest('.img-viewer, .pdf-viewer');
             if (!target) return;
@@ -68,6 +71,10 @@
             const isPdf = src.toLowerCase().endsWith('.pdf') || target.classList.contains('pdf-viewer');
             
             if (src) {
+                // Reset Flags
+                isModalShown = false;
+                isImageLoaded = false;
+                
                 viewerLoader.classList.remove('d-none');
                 viewerCaption.innerText = caption;
                 
@@ -81,20 +88,51 @@
                     pdfViewer.classList.add('d-none');
                     viewerImage.classList.remove('d-none');
                     viewerImage.src = ''; 
+                    
+                    // Set up onload BEFORE src
                     viewerImage.onload = () => {
                         viewerLoader.classList.add('d-none');
-                        initViewerCropper();
+                        isImageLoaded = true;
+                        tryInitCropper();
                     };
+                    
                     viewerImage.src = src;
                 }
                 viewerModal.show();
             }
         });
 
+        // Modal Events
+        imageViewerElement.addEventListener('shown.bs.modal', function() {
+            isModalShown = true;
+            tryInitCropper();
+        });
+
+        imageViewerElement.addEventListener('hidden.bs.modal', function () {
+            isModalShown = false;
+            isImageLoaded = false;
+            if (viewerCropper) {
+                viewerCropper.destroy();
+                viewerCropper = null;
+            }
+            document.getElementById('viewerControls').classList.add('d-none');
+            flipH = 1; flipV = 1;
+            pdfIframe.src = '';
+            viewerImage.src = '';
+        });
+
+        function tryInitCropper() {
+            // Only init if Modal is fully SHOWN and Image is LOADED and not pending
+            if (isModalShown && isImageLoaded && !viewerCropper && !pdfViewer.classList.contains('d-none') === false) {
+                initViewerCropper();
+            }
+        }
+
         function initViewerCropper() {
             if (viewerCropper) viewerCropper.destroy();
             viewerCropper = new Cropper(viewerImage, {
                 dragMode: 'move',
+                viewMode: 1, // Restrict to canvas
                 autoCropArea: 1,
                 restore: false,
                 guides: false,
@@ -111,29 +149,24 @@
         }
 
         document.getElementById('btnFlipH').addEventListener('click', function() {
-            flipH = flipH === 1 ? -1 : 1;
-            viewerCropper.scaleX(flipH);
+            if(viewerCropper) {
+                flipH = flipH === 1 ? -1 : 1;
+                viewerCropper.scaleX(flipH);
+            }
         });
 
         document.getElementById('btnFlipV').addEventListener('click', function() {
-            flipV = flipV === 1 ? -1 : 1;
-            viewerCropper.scaleY(flipV);
+             if(viewerCropper) {
+                flipV = flipV === 1 ? -1 : 1;
+                viewerCropper.scaleY(flipV);
+             }
         });
 
         document.getElementById('btnReset').addEventListener('click', function() {
-            viewerCropper.reset();
-            flipH = 1; flipV = 1;
-        });
-
-        imageViewerElement.addEventListener('hidden.bs.modal', function () {
-            if (viewerCropper) {
-                viewerCropper.destroy();
-                viewerCropper = null;
-            }
-            document.getElementById('viewerControls').classList.add('d-none');
-            flipH = 1; flipV = 1;
-            pdfIframe.src = '';
-            viewerImage.src = '';
+             if(viewerCropper) {
+                viewerCropper.reset();
+                flipH = 1; flipV = 1;
+             }
         });
     });
 </script>

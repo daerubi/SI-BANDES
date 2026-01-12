@@ -971,7 +971,17 @@ function saveSpreadsheet() {
                                     </div>
                                 </td>
                                 <td><?php echo $row['jenis_kelamin'] == 'L' ? 'Laki-laki' : 'Perempuan'; ?></td>
-                                <td><?php echo htmlspecialchars($row['tempat_lahir'] ?? '-') . ', ' . ($row['tanggal_lahir'] ? date('d/m/Y', strtotime($row['tanggal_lahir'])) : '-'); ?></td>
+                                <td><?php
+        if (!empty($row['tanggal_lahir'])) {
+            $birthDate = new DateTime($row['tanggal_lahir']);
+            $today = new DateTime('today');
+            $age = $birthDate->diff($today)->y;
+            echo htmlspecialchars($row['tempat_lahir'] ?? '-') . ', ' . date('d/m/Y', strtotime($row['tanggal_lahir'])) . ' <b>(' . $age . ' Thn)</b>';
+        } else {
+            echo '-';
+        }
+        ?>
+                                </td>
                                 <td><span class="badge bg-secondary"><?php echo htmlspecialchars($row['status_perkawinan'] ?? 'belum_kawin'); ?></span></td>
                                 <td><?php echo htmlspecialchars($row['pekerjaan']); ?></td>
                                 <td class="pe-4 text-end">
@@ -1027,6 +1037,38 @@ function saveSpreadsheet() {
         rowCheckboxes.forEach(cb => {
             cb.addEventListener('change', updateToolbar);
         });
+
+        // Auto Calculate Age Logic
+        const tglLahirInput = document.querySelector('input[name="tanggal_lahir"]');
+        if (tglLahirInput) {
+            tglLahirInput.addEventListener('change', function() {
+                if (!this.value) return;
+                
+                const birth = new Date(this.value);
+                const now = new Date();
+                let age = now.getFullYear() - birth.getFullYear();
+                const m = now.getMonth() - birth.getMonth();
+                if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) {
+                    age--;
+                }
+
+                // Auto Set Lansia (>= 60)
+                const checkLansia = document.getElementById('checkLansia');
+                const selectKategori = document.querySelector('select[name="kategori_penduduk"]');
+
+                if (age >= 60) {
+                    if (checkLansia) checkLansia.checked = true;
+                    if (selectKategori && selectKategori.value === 'Umum') {
+                        selectKategori.value = 'Lansia';
+                    }
+                } else {
+                    if (checkLansia) checkLansia.checked = false;
+                    if (selectKategori && selectKategori.value === 'Lansia') {
+                        selectKategori.value = 'Umum';
+                    }
+                }
+            });
+        }
     });
 
     // Edit Penduduk Logic (Populate Modal)

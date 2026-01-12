@@ -134,6 +134,29 @@ include __DIR__ . '/layout_header.php';
             </div>
         </div>
 
+        <!-- Update Desil Info -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+            <div class="row g-0">
+                <div class="col-md-4 bg-primary d-flex align-items-center justify-content-center p-4">
+                    <i class="fas fa-home-user fa-5x text-white opacity-50"></i>
+                </div>
+                <div class="col-md-8">
+                    <div class="card-body p-4">
+                        <h5 class="fw-bold text-dark mb-2">Update Data Desil (Kemiskinan)</h5>
+                        <p class="small text-muted mb-3">Bantu pemerintah desa memvalidasi tingkat kesejahteraan keluarga Anda melalui survey mandiri yang transparan.</p>
+                        <ul class="list-unstyled small mb-3">
+                            <li><i class="fas fa-check-circle text-success me-2"></i> Tingkatkan akurasi data bantuan</li>
+                            <li><i class="fas fa-check-circle text-success me-2"></i> Transparan & Mudah diakses</li>
+                            <li><i class="fas fa-exclamation-circle text-warning me-2"></i> Dibuka tgl 1-8 setiap bulan</li>
+                        </ul>
+                        <a href="?page=update_desil" class="btn btn-primary rounded-pill px-4 shadow-sm">
+                            Mulai Survey Mandiri <i class="fas fa-arrow-right ms-2"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Peta Lokasi Usulan Saya -->
         <?php
         $userMapData = [];

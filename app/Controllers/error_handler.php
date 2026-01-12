@@ -1,9 +1,10 @@
 <?php
 // error_handler.php - Custom Dynamic Error Handler
 
-function custom_error_handler($errno, $errstr, $errfile, $errline)
+function custom_error_handler(int $errno, string $errstr, string $errfile, int $errline): bool
 {
-    if (!(error_reporting() & $errno)) {
+    $current_reporting = error_reporting();
+    if (($current_reporting & $errno) === 0) {
         return false;
     }
 
@@ -28,15 +29,16 @@ function custom_error_handler($errno, $errstr, $errfile, $errline)
     // error_log("[$errorType] $errstr in $errfile on line $errline");
 
     // Clear output buffer if any
-    if (ob_get_length())
+    if (ob_get_length()) {
         ob_clean();
+    }
 
     // Show interactive error page
     show_error_page(500, 'Gangguan Teknis Terdeteksi', 'Sistem mendeteksi adanya ketidaksesuaian data atau kesalahan logika program.', "$errstr in $errfile on line $errline");
     exit();
 }
 
-function show_error_page($code = 404, $title = 'Halaman Tidak Ditemukan', $desc = 'Maaf, halaman yang Anda cari tidak dapat ditemukan atau telah dipindahkan.', $details = '')
+function show_error_page(int $code = 404, string $title = 'Halaman Tidak Ditemukan', string $desc = 'Maaf, halaman yang Anda cari tidak dapat ditemukan atau telah dipindahkan.', string $details = ''): void
 {
     // If layout_header exists, we can use it, but for error pages, a clean standalone is safer
     // Or we provide a fallback

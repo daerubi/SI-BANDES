@@ -46,11 +46,11 @@ try {
 $isLoggedIn = isset($_SESSION['user']);
 $userRole = $_SESSION['user']['role'] ?? 'guest';
 // Direct guest to login, active user to dashboard as default
-$page = $_GET['page'] ?? ($isLoggedIn ? 'dashboard' : 'login');
+$page = $_GET['page'] ?? ($isLoggedIn ? 'dashboard' : 'landing');
 $action = $_GET['action'] ?? 'index';
 
 // 4. Access Control
-$guestPages = ['login', 'register', 'verify_otp', 'cek_bansos', 'captcha', 'berita', 'galeri', 'kontak', 'info'];
+$guestPages = ['landing', 'login', 'register', 'verify_otp', 'cek_bansos', 'captcha', 'berita', 'galeri', 'kontak', 'info', 'dokumentasi'];
 
 // Redirect guest who tries to access protected pages
 if (!$isLoggedIn && !in_array($page, $guestPages)) {
@@ -59,7 +59,7 @@ if (!$isLoggedIn && !in_array($page, $guestPages)) {
 }
 
 // Redirect logged in user who tries to access login or register
-if ($isLoggedIn && in_array($page, ['login', 'register'])) {
+if ($isLoggedIn && in_array($page, ['login', 'register', 'landing'])) {
     header('Location: index.php?page=dashboard');
     exit;
 }
@@ -133,9 +133,15 @@ if ($page === 'login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 if ($page === 'usulan' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     require __DIR__ . '/app/Controllers/usulan_process.php';
 }
+if ($page === 'update_desil_process' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    require __DIR__ . '/app/Controllers/update_desil_process.php';
+}
 
 // 8. Render Views
 switch ($page) {
+    case 'landing':
+        include __DIR__ . '/app/Views/landing.php';
+        break;
     case 'login':
         include __DIR__ . '/app/Views/login.php';
         break;
@@ -165,8 +171,15 @@ switch ($page) {
         checkRole(['super_admin', 'admin', 'operator']);
         include __DIR__ . '/app/Views/bantuan.php';
         break;
+    case 'bantuan_desil':  // For Admin/Operator to view desil updates
+        checkRole(['super_admin', 'admin', 'operator']);
+        include __DIR__ . '/app/Views/bantuan_desil.php';
+        break;
     case 'usulan':  // For User to submit suggestions
         include __DIR__ . '/app/Views/usulan.php';
+        break;
+    case 'update_desil':  // For User to submit desil update
+        include __DIR__ . '/app/Views/update_desil.php';
         break;
     case 'laporan':
         checkRole(['super_admin', 'admin']);

@@ -126,37 +126,41 @@ function saveBase64Image($base64Data, $destination)
 
     try {
         $data = explode(',', $base64Data);
-        if (count($data) < 2) {
-            logUploadError("Invalid base64 format for: $destination");
-            return false;
-        }
+        // Handle cases where prefix might be missing
+        $encoded = count($data) > 1 ? $data[1] : $data[0];
 
-        $decoded = base64_decode($data[1]);
+        $decoded = base64_decode($encoded);
         if ($decoded === false) {
             logUploadError("Base64 decode failed for: $destination");
             return false;
         }
 
-        // Check decoded size
-        $size = strlen($decoded);
-        logUploadError("Decoded size for $destination: " . number_format($size) . ' bytes');
-
-        if ($size > 10 * 1024 * 1024) {  // 10MB limit
-            logUploadError('Decoded image too large: ' . number_format($size) . ' bytes');
+        // Create Image Resource from String
+        $image = @imagecreatefromstring($decoded);
+        if (!$image) {
+            logUploadError("Failed to create image object from decoded data for: $destination");
             return false;
         }
 
-        $result = file_put_contents($destination, $decoded);
-        if ($result === false) {
-            logUploadError("Failed to write file: $destination");
+        // Compress and Save (Quality: 60)
+        // Ensure directory exists
+        $dir = dirname($destination);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0777, true);
+        }
+
+        $result = imagejpeg($image, $destination, 60);
+        @imagedestroy($image);
+
+        if (!$result) {
+            logUploadError("Failed to save compressed image: $destination");
             return false;
         }
 
         @chmod($destination, 0644);
-        logUploadError("Successfully saved: $destination (" . number_format($result) . ' bytes)');
         return true;
     } catch (Exception $e) {
-        logUploadError("Base64 save error for $destination: " . $e->getMessage());
+        logUploadError("Base64 save/compress error for $destination: " . $e->getMessage());
         return false;
     }
 }

@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Initialize database from schema
 const SQL = require('sql.js');
 
@@ -22,5 +21,3 @@ for (const stmt of statements) {
 const schemaJson = SQL.export();
 const buffer = Buffer.from(schemaJson, 'utf8');
 fs.writeFileSync(dbPath, buffer);
-console.log('✅ Database initialized:');
-EOF"

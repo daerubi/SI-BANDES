@@ -70,6 +70,34 @@ try {
   db = null;
 }
 
+// ── Database Auto-Reconnect ──────────────────────────────────────
+let dbReconnectAttempts = 0;
+const MAX_RECONNECT_ATTEMPTS = 5;
+
+function attemptDbReconnect() {
+  dbReconnectAttempts++;
+  if (dbReconnectAttempts > MAX_RECONNECT_ATTEMPTS) {
+    console.error('❌ Max reconnection attempts reached. Server shutting down.');
+    process.exit(1);
+    return;
+  }
+
+  console.log(`🔄 Attempting database reconnection #${dbReconnectAttempts}...`);
+  SQL.then(Module => {
+    const dbPath = process.env.DB_DATABASE || path.join(__dirname, 'storage/database.sqlite');
+
+    if (fs.existsSync(dbPath)) {
+      const raw = fs.readFileSync(dbPath);
+      db = new Module.Database(raw);
+      console.log('✅ Database reconnected:', dbPath);
+      dbReconnectAttempts = 0;
+    } else {
+      console.warn('📁 Database file not found, retrying...');
+      setTimeout(attemptDbReconnect, 5000);
+    }
+  });
+}
+
 // ── Initialize Server ──────────────────────────────────────────
 function initServer() {
 // API Routes
@@ -88,7 +116,13 @@ function initServer() {
   if (!name || !message) {
     return res.status(400).json({ success: false, message: 'Name and message required' });
   }
-  console.log('📥 Contact from:', name, '|', email || 'no email', '|', message.substring(0, 50) + (message.length > 50 ? '...' : ''));
+
+  // Input sanitization
+  const sanitizedName = name.replace(/[^a-zA-Z0-9\s]/g, '').trim();
+  const sanitizedMessage = message.replace(/[^a-zA-Z0-9\s.,!?]/g, '').trim();
+
+  console.log('📥 Contact from:', sanitizedName, '|', email || 'no email', '|', sanitizedMessage.substring(0, 50) + (sanitizedMessage.length > 50 ? '...' : ''));
+
   res.json({ success: true, message: 'Contact received, will be answered shortly' });
 });
 
